@@ -29,99 +29,107 @@ extension JSCValue {
       preconditionFailure("JSCValue(name:callback:) could not create function")
     }
     let adopted = context.adoptCreatedHandle(ref)
-    self.init(ref: adopted.ref, contextRef: adopted.contextRef)
+    self.init(persisting: adopted, in: context)
   }
 
   // MARK: Typed function (decodable arguments, encodable return/error)
+  //
+  // Disabled on the non-escapable experiment branch: isolated initializer
+  // parameters cannot carry a lifetime dependence.
 
-  @_lifetime(borrow context)
-  public init<
-    each A: JSValueDecodable,
-    R: JSValueEncodable,
-    Err: JSValueEncodable
-  >(
-    in context: isolated JSCContext = #isolation,
-    name: String,
-    function: @escaping @Sendable (repeat each A) throws(Err) -> R
-  ) {
-    let swiftFunction = function
-    let count = countTypePack(repeat (each A).self)
-    let callback: JSFunctionCallback<JSCInstantContext> = {
-      [swiftFunction] callbackContext, _, arguments in
-      guard arguments.count == count else {
-        return callbackContext.returnUndefined()
-      }
-      do {
-        var index = 0
-        let typedArgs: (repeat each A) = try
-          (repeat try decodeFunctionArgument(
-            &index,
-            type: (each A).self,
-            from: arguments,
-            in: callbackContext
-          ))
-        let result: R = try swiftFunction(repeat each typedArgs)
-        return callbackContext.return(try result.tryEncodeSurface(in: callbackContext))
-      } catch let error as Err {
-        if let encoded = try? error.tryEncodeSurface(in: callbackContext) {
-          return callbackContext.throw(encoded)
+  #if false
+    @_lifetime(borrow context)
+    public init<
+      each A: JSValueDecodable,
+      R: JSValueEncodable,
+      Err: JSValueEncodable
+    >(
+      in context: isolated JSCContext = #isolation,
+      name: String,
+      function: @escaping @Sendable (repeat each A) throws(Err) -> R
+    ) {
+      let swiftFunction = function
+      let count = countTypePack(repeat (each A).self)
+      let callback: JSFunctionCallback<JSCInstantContext> = {
+        [swiftFunction] callbackContext, _, arguments in
+        guard arguments.count == count else {
+          return callbackContext.returnUndefined()
         }
-        return callbackContext.throwUndefined()
-      } catch {
-        return callbackContext.throwUndefined()
+        do {
+          var index = 0
+          let typedArgs: (repeat each A) = try
+            (repeat try decodeFunctionArgument(
+              &index,
+              type: (each A).self,
+              from: arguments,
+              in: callbackContext
+            ))
+          let result: R = try swiftFunction(repeat each typedArgs)
+          return callbackContext.return(try result.tryEncodeSurface(in: callbackContext))
+        } catch let error as Err {
+          if let encoded = try? error.tryEncodeSurface(in: callbackContext) {
+            return callbackContext.throw(encoded)
+          }
+          return callbackContext.throwUndefined()
+        } catch {
+          return callbackContext.throwUndefined()
+        }
       }
+      let value = context.makeFunction(named: name, callback: callback)
+      self.init(ref: value.ref, contextRef: value.contextRef)
     }
-    let value = context.makeFunction(named: name, callback: callback)
-    self.init(ref: value.ref, contextRef: value.contextRef)
-  }
+
+  #endif
 
   // MARK: Coder-based typed function
 
-  @_lifetime(borrow context)
-  public init<
-    each C: JSValueDecoder,
-    RCoder: JSValueEncoder,
-    ECoder: JSValueEncoder
-  >(
-    in context: isolated JSCContext = #isolation,
-    name: String,
-    converters: repeat (each C).Type,
-    returnCoder: RCoder.Type,
-    errorCoder: ECoder.Type,
-    function:
-      @escaping @Sendable (repeat (each C).SwiftType) throws(ECoder.SwiftType) -> RCoder.SwiftType
-  ) {
-    let swiftFunction = function
-    let count = countTypePack(repeat (each C).self)
-    let callback: JSFunctionCallback<JSCInstantContext> = {
-      [swiftFunction] callbackContext, _, arguments in
-      guard arguments.count == count else {
-        return callbackContext.returnUndefined()
-      }
-      do {
-        var index = 0
-        let typedArgs: (repeat (each C).SwiftType) = try
-          (repeat try decodeFunctionArgument(
-            &index,
-            using: (each C).self,
-            from: arguments,
-            in: callbackContext
-          ))
-        let result: RCoder.SwiftType = try swiftFunction(repeat each typedArgs)
-        return callbackContext.return(
-          try RCoder.tryEncode(result, in: callbackContext))
-      } catch let error as ECoder.SwiftType {
-        if let encoded = try? ECoder.tryEncode(error, in: callbackContext) {
-          return callbackContext.throw(encoded)
+  #if false
+    @_lifetime(borrow context)
+    public init<
+      each C: JSValueDecoder,
+      RCoder: JSValueEncoder,
+      ECoder: JSValueEncoder
+    >(
+      in context: isolated JSCContext = #isolation,
+      name: String,
+      converters: repeat (each C).Type,
+      returnCoder: RCoder.Type,
+      errorCoder: ECoder.Type,
+      function:
+        @escaping @Sendable (repeat (each C).SwiftType) throws(ECoder.SwiftType) -> RCoder.SwiftType
+    ) {
+      let swiftFunction = function
+      let count = countTypePack(repeat (each C).self)
+      let callback: JSFunctionCallback<JSCInstantContext> = {
+        [swiftFunction] callbackContext, _, arguments in
+        guard arguments.count == count else {
+          return callbackContext.returnUndefined()
         }
-        return callbackContext.throwUndefined()
-      } catch {
-        return callbackContext.throwUndefined()
+        do {
+          var index = 0
+          let typedArgs: (repeat (each C).SwiftType) = try
+            (repeat try decodeFunctionArgument(
+              &index,
+              using: (each C).self,
+              from: arguments,
+              in: callbackContext
+            ))
+          let result: RCoder.SwiftType = try swiftFunction(repeat each typedArgs)
+          return callbackContext.return(
+            try RCoder.tryEncode(result, in: callbackContext))
+        } catch let error as ECoder.SwiftType {
+          if let encoded = try? ECoder.tryEncode(error, in: callbackContext) {
+            return callbackContext.throw(encoded)
+          }
+          return callbackContext.throwUndefined()
+        } catch {
+          return callbackContext.throwUndefined()
+        }
       }
+      let value = context.makeFunction(named: name, callback: callback)
+      self.init(ref: value.ref, contextRef: value.contextRef)
     }
-    let value = context.makeFunction(named: name, callback: callback)
-    self.init(ref: value.ref, contextRef: value.contextRef)
-  }
+  #endif
 }
 
 // MARK: - Conversion helpers

@@ -43,11 +43,11 @@ package func quickJSConstruct(
 }
 
 @_lifetime(borrow context)
-package func quickJSToObject(
+package func quickJSToObjectResult(
   _ value: CQuickJSValue,
   in context: OpaquePointer
-) -> JSResult<CQuickJSValue>? {
-  return quickJSResult(for: JS_ToObject(context, value), in: context)
+) -> JSResult<CQuickJSValue> {
+  quickJSResult(for: JS_ToObject(context, value), in: context)
 }
 
 package func quickJSIsArray(_ value: CQuickJSValue) -> Bool {

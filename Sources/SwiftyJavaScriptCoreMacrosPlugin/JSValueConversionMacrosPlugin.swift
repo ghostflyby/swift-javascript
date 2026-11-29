@@ -600,7 +600,7 @@ private func makeMethodFunctionCase(_ method: MethodPlan) -> String {
   let callbackBody = makeMethodCallbackBody(
     method,
     indentLevel: "                ",
-    exit: .jsResult
+    exit: .callbackReturn
   )
   let argumentCount = method.parameters.count
 
@@ -609,13 +609,13 @@ private func makeMethodFunctionCase(_ method: MethodPlan) -> String {
     "              name: \"\(method.jsName)\",",
     "              attributes: .none,",
     "              callAsFunction: { context, this, arguments in",
-    "                guard let instance = try? Self.tryDecode(this, in: context) else {",
-    "                  return .exception(",
+    "                guard let instance = try? Self.tryDecode(context.value(from: this), in: context) else {",
+    "                  return context.throw(",
     "                    JSCValue(string: \"failed to decode \\\\(Self.self) backing instance\", in: context)",
     "                  )",
     "                }",
     "                guard arguments.count == \(argumentCount) else {",
-    "                  return .value(JSCValue(undefinedIn: context))",
+    "                  return context.returnUndefined()",
     "                }",
     callbackBody,
     "              }",
@@ -631,9 +631,9 @@ private func makeMethodGetPropertyCase(_ method: MethodPlan) -> String {
   )
   return [
     "            case \"\(method.jsName)\":",
-    "              return .value(",
+    "              return context.return(",
     "                context.makeFunction(named: \"\(method.jsName)\") { context, this, arguments in",
-    "                  let __this = context.localValue(this)",
+    "                  let __this = context.value(from: this)",
     "                  guard let instance = try? Self.tryDecode(__this, in: context) else {",
     "                    return context.throw(",
     "                      JSCValue(string: \"failed to decode \\\\(Self.self) backing instance\", in: context)",
@@ -886,19 +886,30 @@ private func makeEnumEncodeCase(
   taggedObjectMode: Bool,
   flattenedLabeledPayload: Bool
 ) -> String {
-  let setTagValue = [
-    "  let __tagValue = context.persist(context.makeString(\"\(enumCase.name)\"))",
-    "  _ = __object.setProperty(__tagKey, to: __tagValue, attributes: .none, in: __window)",
-  ]
+  func emit(header: String, creations: [String], writes: [String]) -> String {
+    var lines: [String] = [header] + creations
+    if !writes.isEmpty {
+      lines.append("  context.withInstantWindow { __window in")
+      lines.append(contentsOf: writes.map { "    \($0)" })
+      lines.append("  }")
+    }
+    lines.append("  return __object")
+    return lines.joined(separator: "\n")
+  }
 
   switch enumCase.payloadKind {
   case .none:
     if taggedObjectMode {
-      return
-        ([
-          "case .\(enumCase.name):",
+      return emit(
+        header: "case .\(enumCase.name):",
+        creations: [
           "  let __object = try Self.__jsObject(in: context)",
-        ] + setTagValue + ["  return __object"]).joined(separator: "\n")
+          "  let __tagValue = context.persist(context.makeString(\"\(enumCase.name)\"))",
+        ],
+        writes: [
+          "_ = __object.setProperty(__tagKey, to: __tagValue, attributes: .none, in: __window)"
+        ]
+      )
     }
     return
       "case .\(enumCase.name): return context.persist(context.makeString(\"\(enumCase.name)\"))"
@@ -911,72 +922,86 @@ private func makeEnumEncodeCase(
     } else {
       encodeExpression = "try \(binding).tryEncodeSurface(in: context)"
     }
-    return
-      ([
-        "case .\(enumCase.name)(let \(binding)):",
+    return emit(
+      header: "case .\(enumCase.name)(let \(binding)):",
+      creations: [
         "  let __object = try Self.__jsObject(in: context)",
-      ] + setTagValue + [
+        "  let __tagValue = context.persist(context.makeString(\"\(enumCase.name)\"))",
         "  let __payload = \(encodeExpression)",
-        "  _ = __object.setProperty(__payloadKey, to: __payload, attributes: .none, in: __window)",
-        "  return __object",
-      ]).joined(separator: "\n")
+      ],
+      writes: [
+        "_ = __object.setProperty(__tagKey, to: __tagValue, attributes: .none, in: __window)",
+        "_ = __object.setProperty(__payloadKey, to: __payload, attributes: .none, in: __window)",
+      ]
+    )
   case .multipleUnlabeled:
     let bindings = enumCase.associatedValues.enumerated().map { index, _ in "associated\(index)" }
     let pattern = bindings.map { "let \($0)" }.joined(separator: ", ")
-    var lines: [String] = [
-      "case .\(enumCase.name)(\(pattern)):",
+    var creations: [String] = [
       "  let __object = try Self.__jsObject(in: context)",
+      "  let __tagValue = context.persist(context.makeString(\"\(enumCase.name)\"))",
+      "  let __payload = try Self.__jsArray(in: context)",
     ]
-    lines.append(contentsOf: setTagValue)
-    lines.append("  let __payload = try Self.__jsArray(in: context)")
+    var writes: [String] = [
+      "_ = __object.setProperty(__tagKey, to: __tagValue, attributes: .none, in: __window)"
+    ]
     for (index, binding) in bindings.enumerated() {
       if let encoder = enumCase.associatedValues[index].encoderOverride {
-        lines.append("  let __encoded_\(index) = try \(encoder).tryEncode(\(binding), in: context)")
+        creations.append(
+          "  let __encoded_\(index) = try \(encoder).tryEncode(\(binding), in: context)")
       } else {
-        lines.append("  let __encoded_\(index) = try \(binding).tryEncodeSurface(in: context)")
+        creations.append("  let __encoded_\(index) = try \(binding).tryEncodeSurface(in: context)")
       }
-      lines.append(
-        "  _ = __payload.setProperty(at: \(index), to: __encoded_\(index), in: __window)"
+      writes.append(
+        "_ = __payload.setProperty(at: \(index), to: __encoded_\(index), in: __window)"
       )
     }
-    lines.append(
-      "  _ = __object.setProperty(__payloadKey, to: __payload, attributes: .none, in: __window)"
+    writes.append(
+      "_ = __object.setProperty(__payloadKey, to: __payload, attributes: .none, in: __window)"
     )
-    lines.append("  return __object")
-    return lines.joined(separator: "\n")
+    return emit(
+      header: "case .\(enumCase.name)(\(pattern)):",
+      creations: creations,
+      writes: writes
+    )
   case .labeledObject:
     let bindings = enumCase.associatedValues.map { $0.label! }
     let pattern = bindings.map { "\($0): let \($0)" }.joined(separator: ", ")
-    var lines: [String] = [
-      "case .\(enumCase.name)(\(pattern)):",
+    var creations: [String] = [
       "  let __object = try Self.__jsObject(in: context)",
+      "  let __tagValue = context.persist(context.makeString(\"\(enumCase.name)\"))",
     ]
-    lines.append(contentsOf: setTagValue)
-    if flattenedLabeledPayload {
-    } else {
-      lines.append("  let __payload = try Self.__jsObject(in: context)")
+    if !flattenedLabeledPayload {
+      creations.append("  let __payload = try Self.__jsObject(in: context)")
     }
     let payloadTarget = flattenedLabeledPayload ? "__object" : "__payload"
+    var writes: [String] = [
+      "_ = __object.setProperty(__tagKey, to: __tagValue, attributes: .none, in: __window)"
+    ]
     for (index, label) in bindings.enumerated() {
-      lines.append(
+      creations.append(
         "  let __payloadKey_\(label): Swift.StaticString = \"\(label)\""
       )
       if let encoder = enumCase.associatedValues[index].encoderOverride {
-        lines.append("  let __encoded_\(label) = try \(encoder).tryEncode(\(label), in: context)")
+        creations.append(
+          "  let __encoded_\(label) = try \(encoder).tryEncode(\(label), in: context)")
       } else {
-        lines.append("  let __encoded_\(label) = try \(label).tryEncodeSurface(in: context)")
+        creations.append("  let __encoded_\(label) = try \(label).tryEncodeSurface(in: context)")
       }
-      lines.append(
-        "  _ = \(payloadTarget).setProperty(__payloadKey_\(label), to: __encoded_\(label), attributes: .none, in: __window)"
+      writes.append(
+        "_ = \(payloadTarget).setProperty(__payloadKey_\(label), to: __encoded_\(label), attributes: .none, in: __window)"
       )
     }
     if !flattenedLabeledPayload {
-      lines.append(
-        "  _ = __object.setProperty(__payloadKey, to: __payload, attributes: .none, in: __window)"
+      writes.append(
+        "_ = __object.setProperty(__payloadKey, to: __payload, attributes: .none, in: __window)"
       )
     }
-    lines.append("  return __object")
-    return lines.joined(separator: "\n")
+    return emit(
+      header: "case .\(enumCase.name)(\(pattern)):",
+      creations: creations,
+      writes: writes
+    )
   case .invalidMixed:
     return ""
   }
@@ -1035,36 +1060,43 @@ private func makeValueInitSource(typeName: String, kind: ValueInitKind) -> Strin
 
 private func makeConversionHelpers() -> String {
   """
+  @_lifetime(borrow context)
   private static func __jsPropertyValue<C: SwiftJavaScript.JSInstantContext & ~Copyable>(
     _ key: Swift.StaticString,
     from value: borrowing C.Value,
     in context: borrowing C
   ) throws(SwiftJavaScript.JSValueConversionError) -> C.Value {
-    try context.withInstantWindow { __window throws(SwiftJavaScript.JSValueConversionError) in
+    let token: C.Context.CallArgument = try context.withInstantWindow {
+      __window throws(SwiftJavaScript.JSValueConversionError) -> C.Context.CallArgument in
       switch value.getProperty(key, in: __window) {
       case .value(let __property):
-        return __property
+        return __window.persist(__property).asCallArgument()
       case .exception(let __exception):
         throw .codable("property read failed: \\(__exception.toString())")
       }
     }
+    return context.value(from: token)
   }
 
+  @_lifetime(borrow context)
   private static func __jsIndexValue<C: SwiftJavaScript.JSInstantContext & ~Copyable>(
     _ index: UInt32,
     from value: borrowing C.Value,
     in context: borrowing C
   ) throws(SwiftJavaScript.JSValueConversionError) -> C.Value {
-    try context.withInstantWindow { __window throws(SwiftJavaScript.JSValueConversionError) in
+    let token: C.Context.CallArgument = try context.withInstantWindow {
+      __window throws(SwiftJavaScript.JSValueConversionError) -> C.Context.CallArgument in
       switch value.getProperty(at: Swift.Int(index), in: __window) {
       case .value(let __property):
-        return __property
+        return __window.persist(__property).asCallArgument()
       case .exception(let __exception):
         throw .codable("index read failed: \\(__exception.toString())")
       }
     }
+    return context.value(from: token)
   }
 
+  @_lifetime(borrow context)
   private static func __jsObject<C: SwiftJavaScript.JSValueScope & ~Copyable>(
     in context: borrowing C
   ) throws(SwiftJavaScript.JSValueConversionError) -> C.Value {
@@ -1076,6 +1108,7 @@ private func makeConversionHelpers() -> String {
     }
   }
 
+  @_lifetime(borrow context)
   private static func __jsArray<C: SwiftJavaScript.JSValueScope & ~Copyable>(
     in context: borrowing C
   ) throws(SwiftJavaScript.JSValueConversionError) -> C.Value {
@@ -1166,6 +1199,7 @@ public struct JSValueAutoSerializationMacro: ExtensionMacro {
       var encodeLines: [String] = [
         "let __object = try Self.__jsObject(in: context)"
       ]
+      var writeLines: [String] = []
       for property in properties {
         let keyName = "__key_\(property.name)"
         let encodedName = "__encoded_\(property.name)"
@@ -1179,9 +1213,14 @@ public struct JSValueAutoSerializationMacro: ExtensionMacro {
           encodeLines.append(
             "let \(encodedName) = try self.\(property.name).tryEncodeSurface(in: context)")
         }
-        encodeLines.append(
+        writeLines.append(
           "_ = __object.setProperty(\(keyName), to: \(encodedName), attributes: .none, in: __window)"
         )
+      }
+      if !writeLines.isEmpty {
+        encodeLines.append("context.withInstantWindow { __window in")
+        encodeLines.append(contentsOf: writeLines.map { "  \($0)" })
+        encodeLines.append("}")
       }
       encodeLines.append("return __object")
       encodeBody = encodeLines.joined(separator: "\n")
@@ -1232,6 +1271,7 @@ public struct JSValueAutoSerializationMacro: ExtensionMacro {
       var encodeLines: [String] = [
         "let __object = try Self.__jsObject(in: context)"
       ]
+      var writeLines: [String] = []
       for property in properties {
         let keyName = "__key_\(property.name)"
         let encodedName = "__encoded_\(property.name)"
@@ -1245,9 +1285,14 @@ public struct JSValueAutoSerializationMacro: ExtensionMacro {
           encodeLines.append(
             "let \(encodedName) = try self.\(property.name).tryEncodeSurface(in: context)")
         }
-        encodeLines.append(
+        writeLines.append(
           "_ = __object.setProperty(\(keyName), to: \(encodedName), attributes: .none, in: __window)"
         )
+      }
+      if !writeLines.isEmpty {
+        encodeLines.append("context.withInstantWindow { __window in")
+        encodeLines.append(contentsOf: writeLines.map { "  \($0)" })
+        encodeLines.append("}")
       }
       encodeLines.append("return __object")
       encodeBody = encodeLines.joined(separator: "\n")
@@ -1387,23 +1432,11 @@ public struct JSValueAutoSerializationMacro: ExtensionMacro {
           \(decodeBody)
         }
 
-        public func toSurfaceValue<C: SwiftJavaScript.JSValueScope & ~Copyable>(
-          in context: borrowing C
-        ) -> C.Value {
-          do {
-            return try self.tryEncodeSurface(in: context)
-          } catch {
-            return context.persist(context.makeUndefined())
-          }
-        }
-
+        @_lifetime(borrow context)
         public func tryEncodeSurface<C: SwiftJavaScript.JSValueScope & ~Copyable>(
           in context: borrowing C
         ) throws(SwiftJavaScript.JSValueConversionError) -> C.Value {
-          try context.withInstantWindow {
-            __window throws(SwiftJavaScript.JSValueConversionError) in
-            \(encodeBody)
-          }
+          \(encodeBody)
         }
 
         \(makeConversionHelpers())
@@ -1449,7 +1482,7 @@ public struct JSClassAutoConvertibleMacro: MemberMacro, ExtensionMacro {
         """
       parentGetPropertyFallback = """
               return \(inheritedClass).jsClassDefinition.getProperty?(context, this, property)
-                ?? .value(JSCValue(undefinedIn: context))
+                ?? context.returnUndefined()
         """
       parentSetPropertyFallback = """
               return \(inheritedClass).jsClassDefinition.setProperty?(context, this, property, value)
@@ -1458,7 +1491,7 @@ public struct JSClassAutoConvertibleMacro: MemberMacro, ExtensionMacro {
       parentClassSetup = ""
       parentHasPropertyFallback = "              return false"
       parentGetPropertyFallback =
-        "              return .value(JSCValue(undefinedIn: context))"
+        "              return context.returnUndefined()"
       parentSetPropertyFallback = "              return nil"
     }
 
@@ -1467,18 +1500,22 @@ public struct JSClassAutoConvertibleMacro: MemberMacro, ExtensionMacro {
       .joined(separator: "\n")
 
     let getPropertyCases = properties.map { property in
-      let encodeLine: String
+      let encodeExpression: String
       if let encoder = property.encoderOverride {
-        encodeLine =
-          "return .value((try? \(encoder).tryEncode(instance.\(property.name), in: context)) ?? JSCValue(undefinedIn: context))"
+        encodeExpression =
+          "try \(encoder).tryEncode(instance.\(property.name), in: context)"
       } else {
-        encodeLine =
-          "return .value((try? instance.\(property.name).tryEncodeSurface(in: context)) ?? JSCValue(undefinedIn: context))"
+        encodeExpression =
+          "try instance.\(property.name).tryEncodeSurface(in: context)"
       }
 
       return """
             case \"\(property.name)\":
-              \(encodeLine)
+              do {
+                return context.return(\(encodeExpression))
+              } catch {
+                return context.returnUndefined()
+              }
         """
     }.joined(separator: "\n")
 
@@ -1494,10 +1531,11 @@ public struct JSClassAutoConvertibleMacro: MemberMacro, ExtensionMacro {
 
       let decodeLine: String
       if let decoder = property.decoderOverride {
-        decodeLine = "instance.\(property.name) = try \(decoder).tryDecode(value, in: context)"
+        decodeLine =
+          "instance.\(property.name) = try \(decoder).tryDecode(context.value(from: value), in: context)"
       } else {
         decodeLine =
-          "instance.\(property.name) = try \(property.typeName).tryDecode(value, in: context)"
+          "instance.\(property.name) = try \(property.typeName).tryDecode(context.value(from: value), in: context)"
       }
 
       return """
@@ -1506,7 +1544,7 @@ public struct JSClassAutoConvertibleMacro: MemberMacro, ExtensionMacro {
               \(decodeLine)
               return nil
             } catch {
-              return JSCValue(string: "\\(error)", in: context)
+              return context.throw(JSCValue(string: "\\(error)", in: context))
             }
         """
     }.joined(separator: "\n")
@@ -1537,8 +1575,8 @@ public struct JSClassAutoConvertibleMacro: MemberMacro, ExtensionMacro {
           }
         }
         definition.getProperty = { context, this, property in
-          guard let instance = try? Self.tryDecode(this, in: context) else {
-            return .value(JSCValue(undefinedIn: context))
+          guard let instance = try? Self.tryDecode(context.value(from: this), in: context) else {
+            return context.returnUndefined()
           }
           switch property {
           \(getPropertyCases)
@@ -1548,8 +1586,9 @@ public struct JSClassAutoConvertibleMacro: MemberMacro, ExtensionMacro {
           }
         }
         definition.setProperty = { context, this, property, value in
-          guard let instance = try? Self.tryDecode(this, in: context) else {
-            return JSCValue(string: \"failed to decode \\(Self.self) backing instance\", in: context)
+          guard let instance = try? Self.tryDecode(context.value(from: this), in: context) else {
+            return context.throw(
+              JSCValue(string: \"failed to decode \\(Self.self) backing instance\", in: context))
           }
           switch property {
           \(setPropertyCases)

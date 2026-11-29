@@ -36,7 +36,7 @@ public struct QJSInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
 
   @_lifetime(borrow self)
   public func value(from argument: borrowing QJSCallArgument) -> QJSValue {
-    QJSValue(value: argument.value, contextRef: contextRef)
+    QJSValue(value: argument.value, in: self)
   }
 
   package init(contextRef: OpaquePointer) {
@@ -53,12 +53,12 @@ public struct QJSInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
 
   @_lifetime(borrow self)
   package func adoptCreated(_ value: CQuickJSValue) -> QJSValue {
-    QJSValue(value: core.trackCreated(value), contextRef: core.contextRef)
+    QJSValue(value: core.trackCreated(value), in: self)
   }
 
   @_lifetime(borrow self)
   package func anchorBorrowed(_ value: CQuickJSValue) -> QJSValue {
-    QJSValue(value: core.claimAndTrack(value), contextRef: core.contextRef)
+    QJSValue(value: core.claimAndTrack(value), in: self)
   }
 
   // MARK: - Scope operations
@@ -66,13 +66,13 @@ public struct QJSInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
   @_lifetime(borrow self)
   public func persist(_ value: borrowing QJSValue) -> QJSValue {
     core.transferToDefaultFrame(value.value)
-    return QJSValue(value: value.value, contextRef: core.contextRef)
+    return QJSValue(value: value.value, in: self)
   }
 
   @available(*, noasync)
   @_lifetime(borrow self)
   public func localValue(_ value: borrowing QJSValue) -> QJSValue {
-    QJSValue(value: value.value, contextRef: core.contextRef)
+    QJSValue(value: value.value, in: self)
   }
 
   // MARK: - Value factories
@@ -197,7 +197,7 @@ public struct QJSInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
     guard let global = quickJSGlobalObjectValue(core.contextRef) else {
       preconditionFailure("QJSInstantContext.globalObjectValue could not get global object")
     }
-    return QJSValue(value: global, contextRef: core.contextRef)
+    return QJSValue(value: global, in: self)
   }
 
   @_lifetime(borrow self)
@@ -268,7 +268,7 @@ public struct QJSInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
       preconditionFailure("makeFunction could not create a function")
     }
     core.trackOnDefaultFrame(created)
-    return QJSValue(value: created, contextRef: core.contextRef)
+    return QJSValue(value: created, in: self)
   }
 
   // MARK: - Persistent bindings
@@ -377,12 +377,12 @@ public struct QJSScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
 
   @_lifetime(borrow self)
   package func adoptCreated(_ value: CQuickJSValue) -> QJSValue {
-    QJSValue(value: core.trackCreated(value), contextRef: core.contextRef)
+    QJSValue(value: core.trackCreated(value), in: self)
   }
 
   @_lifetime(borrow self)
   package func anchorBorrowed(_ value: CQuickJSValue) -> QJSValue {
-    QJSValue(value: core.claimAndTrack(value), contextRef: core.contextRef)
+    QJSValue(value: core.claimAndTrack(value), in: self)
   }
 
   // MARK: - Scope operations
@@ -390,13 +390,13 @@ public struct QJSScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
   @_lifetime(borrow self)
   public func persist(_ value: borrowing QJSValue) -> QJSValue {
     core.transferToDefaultFrame(value.value)
-    return QJSValue(value: value.value, contextRef: core.contextRef)
+    return QJSValue(value: value.value, in: self)
   }
 
   @available(*, noasync)
   @_lifetime(borrow self)
   public func localValue(_ value: borrowing QJSValue) -> QJSValue {
-    QJSValue(value: value.value, contextRef: core.contextRef)
+    QJSValue(value: value.value, in: self)
   }
 
   // MARK: - Value factories
@@ -504,7 +504,7 @@ public struct QJSScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
     guard let global = quickJSGlobalObjectValue(core.contextRef) else {
       preconditionFailure("QJSScope.globalObjectValue could not get global object")
     }
-    return QJSValue(value: global, contextRef: core.contextRef)
+    return QJSValue(value: global, in: self)
   }
 
   @_lifetime(borrow self)
@@ -575,7 +575,7 @@ public struct QJSScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
       preconditionFailure("makeFunction could not create a function")
     }
     core.trackOnDefaultFrame(created)
-    return QJSValue(value: created, contextRef: core.contextRef)
+    return QJSValue(value: created, in: self)
   }
 
   // MARK: - Persistent bindings

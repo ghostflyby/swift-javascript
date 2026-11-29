@@ -432,12 +432,14 @@ package func quickJSMakeUndefined(in context: OpaquePointer) -> CQuickJSValue? {
   return quickJSMakeUndefined()
 }
 
+@_lifetime(borrow context)
 package func quickJSMakeObjectResult(
   in context: OpaquePointer
 ) -> JSResult<CQuickJSValue>? {
   return quickJSResult(for: JS_NewObject(context), in: context)
 }
 
+@_lifetime(borrow context)
 package func quickJSMakeArrayResult(
   in context: OpaquePointer
 ) -> JSResult<CQuickJSValue>? {

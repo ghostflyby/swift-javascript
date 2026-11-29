@@ -208,8 +208,8 @@ private final class QuickJSExportedNode: JSClassValueConvertible, @unchecked Sen
       property == "name" || property == "count" || property == "label"
     }
     definition.getProperty = { context, this, property in
-      guard let instance = try? Self.tryDecode(this, in: context) else {
-        return .exception(
+      guard let instance = try? Self.tryDecode(context.value(from: this), in: context) else {
+        return context.throw(
           QJSValue(
             string: "failed to decode QuickJSExportedNode",
             in: context
@@ -218,11 +218,11 @@ private final class QuickJSExportedNode: JSClassValueConvertible, @unchecked Sen
       }
       switch property {
       case "name":
-        return .value(QJSValue(string: instance.name, in: context))
+        return context.return(QJSValue(string: instance.name, in: context))
       case "count":
-        return .value(QJSValue(number: instance.count, in: context))
+        return context.return(QJSValue(number: instance.count, in: context))
       case "label":
-        return .value(
+        return context.return(
           context.makeFunction(named: "label") { c, this, arguments in
             let thisValue = QJSValue(
               value: this.value, contextRef: c.contextRef
@@ -240,21 +240,23 @@ private final class QuickJSExportedNode: JSClassValueConvertible, @unchecked Sen
           }
         )
       default:
-        return .value(QJSValue(undefinedIn: context))
+        return context.returnUndefined()
       }
     }
     definition.setProperty = { context, this, property, value in
-      guard let instance = try? Self.tryDecode(this, in: context) else {
-        return QJSValue(
-          string: "failed to decode QuickJSExportedNode",
-          in: context
+      guard let instance = try? Self.tryDecode(context.value(from: this), in: context) else {
+        return context.throw(
+          QJSValue(
+            string: "failed to decode QuickJSExportedNode",
+            in: context
+          )
         )
       }
       switch property {
       case "name":
-        instance.name = value.toString()
+        instance.name = context.value(from: value).toString()
       case "count":
-        instance.count = value.toNumber()
+        instance.count = context.value(from: value).toNumber()
       default:
         return nil
       }
@@ -287,34 +289,33 @@ private final class QuickJSStaticMemberNode: JSClassValueConvertible, @unchecked
         name: "count",
         attributes: .dontDelete,
         getProperty: { context, this in
-          guard let instance = try? Self.tryDecode(this, in: context) else {
-            return .exception(
+          guard let instance = try? Self.tryDecode(context.value(from: this), in: context) else {
+            return context.throw(
               QJSValue(string: "failed to decode node", in: context)
             )
           }
-          return .value(
-            QJSValue(number: instance.count, in: context))
+          return context.return(QJSValue(number: instance.count, in: context))
         },
         setProperty: { context, this, value in
-          guard let instance = try? Self.tryDecode(this, in: context) else {
-            return .exception(
+          guard let instance = try? Self.tryDecode(context.value(from: this), in: context) else {
+            return context.throw(
               QJSValue(string: "failed to decode node", in: context)
             )
           }
-          instance.count = value.toNumber()
-          return .value(QJSValue(undefinedIn: context))
+          instance.count = context.value(from: value).toNumber()
+          return nil
         }
       )
     ]
     definition.staticFunctions = [
       JSStaticFunction(name: "describe", attributes: .none) { context, this, arguments in
-        guard let instance = try? Self.tryDecode(this, in: context),
+        guard let instance = try? Self.tryDecode(context.value(from: this), in: context),
           arguments.count == 1
         else {
-          return .value(QJSValue(undefinedIn: context))
+          return context.returnUndefined()
         }
         return arguments.withValue(at: 0, in: context) { prefix in
-          .value(
+          context.return(
             QJSValue(
               string: "\(prefix.toString()):\(instance.count)",
               in: context
@@ -545,8 +546,8 @@ private final class QuickJSRuntimeChildNode: JSClassValueConvertible, @unchecked
   switch consume result {
   case .value(let value):
     #expect(value.toString() == "value:7.0")
-  case .exception:
-    Issue.record("Expected QuickJS static class members to be visible")
+  case .exception(let value):
+    Issue.record("Expected QuickJS static class members to be visible: \(value.toString())")
   }
 
   #expect(instance.count == 7)

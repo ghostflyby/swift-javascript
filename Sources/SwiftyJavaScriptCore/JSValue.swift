@@ -49,6 +49,18 @@ public struct JSCValue: SwiftJavaScript.JSValue, ~Copyable, ~Escapable {
     self.contextRef = context.contextRef
   }
 
+  @_lifetime(borrow context)
+  package init(ref: JSValueRef, context: borrowing JSCContext) {
+    self.ref = ref
+    self.contextRef = context.contextRef
+  }
+
+  @_lifetime(borrow context)
+  package init(ref: JSValueRef, in context: borrowing JSCScope) {
+    self.ref = ref
+    self.contextRef = context.contextRef
+  }
+
   public func asCallArgument() -> JSCCallArgument {
     JSCCallArgument(ref: ref)
   }

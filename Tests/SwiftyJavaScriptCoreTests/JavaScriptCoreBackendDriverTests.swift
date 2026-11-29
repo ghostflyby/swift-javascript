@@ -23,15 +23,17 @@ import Testing
   let staticValue = JSCStaticValue(
     name: "value",
     attributes: .readOnly,
-    getProperty: { context, _ in .value(JSCValue(number: 1, in: context)) },
-    setProperty: { context, _, _ in .value(JSCValue(undefinedIn: context)) }
+    getProperty: { context, _ in context.return(JSCValue(number: 1, in: context)) },
+    setProperty: { _, _, _ in nil }
   )
   #expect(staticValue.name == "value")
 
   let staticFunction = JSCStaticFunction(
     name: "fn",
     attributes: .none,
-    callAsFunction: { context, _, _ in .value(JSCValue(undefinedIn: context)) }
+    callAsFunction: { context, _, _ in
+      context.return(JSCValue(undefinedIn: context))
+    }
   )
   #expect(staticFunction.name == "fn")
 
@@ -114,7 +116,7 @@ import Testing
         in: callbackContext
       )
 
-      let factoryCall = factoryMade.call(arguments: [], in: callbackContext)
+      let factoryCall = factoryMade.call(arguments: Span(), in: callbackContext)
       let factoryResult: Double
       switch consume factoryCall {
       case .value(let value):
@@ -123,7 +125,7 @@ import Testing
         return callbackContext.throw(callbackContext.makeString("factory call failed"))
       }
 
-      let initializerCall = initializerMade.call(arguments: [], in: callbackContext)
+      let initializerCall = initializerMade.call(arguments: Span(), in: callbackContext)
       let initializerResult: Double
       switch consume initializerCall {
       case .value(let value):

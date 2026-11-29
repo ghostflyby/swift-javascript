@@ -303,11 +303,7 @@ private func quickJSClassFinalizer(_ runtimeRef: OpaquePointer?, _ value: CQuick
   }
   let contextRef = quickJSClassObjectContextRegistry.removeContext(for: privateData)
   if let finalize = definition.finalize, let contextRef {
-    let thisValue = QJSValue(
-      value: value,
-      contextRef: contextRef
-    )
-    finalize(thisValue)
+    finalize(QJSCallArgument(value: value))
   }
   _ = Unmanaged<JSClassAutoObjectStorage<QJSClassDefinition>>
     .fromOpaque(privateData)
@@ -328,10 +324,7 @@ private func quickJSClassGetProperty(
   }
 
   let context = QJSInstantContext(contextRef: contextRef)
-  let thisValue = QJSValue(
-    value: object,
-    contextRef: contextRef
-  )
+  let thisValue = QJSCallArgument(value: object)
 
   guard definition.getProperty != nil,
     definition.hasProperty == nil
@@ -360,11 +353,8 @@ private func quickJSClassSetProperty(
   }
 
   let context = QJSInstantContext(contextRef: contextRef)
-  let thisValue = QJSValue(value: object, contextRef: contextRef)
-  let newValue = QJSValue(
-    value: value,
-    contextRef: contextRef
-  )
+  let thisValue = QJSCallArgument(value: object)
+  let newValue = QJSCallArgument(value: value)
 
   let shouldUseDynamicSetter =
     definition.setProperty != nil
@@ -415,7 +405,7 @@ private func quickJSClassHasProperty(
   }
 
   let context = QJSInstantContext(contextRef: contextRef)
-  let thisValue = QJSValue(value: object, contextRef: contextRef)
+  let thisValue = QJSCallArgument(value: object)
 
   let result: Int32 =
     definition.hasDynamicProperty(in: context, on: thisValue, forKey: key)
@@ -452,10 +442,7 @@ private func quickJSClassDeleteProperty(
   }
 
   let context = QJSInstantContext(contextRef: contextRef)
-  let thisValue = QJSValue(
-    value: object,
-    contextRef: contextRef
-  )
+  let thisValue = QJSCallArgument(value: object)
 
   let result: Int32
   if definition.deleteProperty != nil,
@@ -478,11 +465,7 @@ private func initializeClassObject(
     return
   }
   let context = QJSInstantContext(contextRef: contextRef)
-  let thisValue = QJSValue(
-    value: object,
-    contextRef: contextRef
-  )
-  initialize(thisValue, context)
+  initialize(QJSCallArgument(value: object), context)
 }
 
 private func installStaticValueMembers(
@@ -602,10 +585,7 @@ private func quickJSStaticValueGetterCallback(
     .fromOpaque(opaque)
     .takeUnretainedValue()
     .value
-  let thisValue = QJSValue(
-    value: thisValueRef,
-    contextRef: contextRef
-  )
+  let thisValue = QJSCallArgument(value: thisValueRef)
   let result = value.propertyValue(in: context, on: thisValue)
   return quickJSClassCallbackReturnValue(result, in: contextRef)
 }
@@ -626,14 +606,10 @@ private func quickJSStaticValueSetterCallback(
     .fromOpaque(opaque)
     .takeUnretainedValue()
     .value
-  let thisValue = QJSValue(
-    value: thisValueRef,
-    contextRef: contextRef
-  )
-  let newValue = QJSValue(
+  let thisValue = QJSCallArgument(value: thisValueRef)
+  let newValue = QJSCallArgument(
     value: argumentCount > 0 && arguments != nil
-      ? arguments![0] : quickJSImmediateValue(tag: Int32(JS_TAG_UNDEFINED)),
-    contextRef: contextRef
+      ? arguments![0] : quickJSImmediateValue(tag: Int32(JS_TAG_UNDEFINED))
   )
   let exception = value.setPropertyException(in: context, on: thisValue, to: newValue)
   guard let exception else {
@@ -696,10 +672,7 @@ private func quickJSStaticFunctionCallback(
     .fromOpaque(opaque)
     .takeUnretainedValue()
     .function
-  let thisValue = QJSValue(
-    value: thisValueRef,
-    contextRef: contextRef
-  )
+  let thisValue = QJSCallArgument(value: thisValueRef)
 
   let result = quickJSClassArguments(arguments, count: Int(argumentCount), contextRef: contextRef) {
     function.callResult(in: context, on: thisValue, with: $0)
@@ -733,18 +706,16 @@ private func quickJSClassArguments<R: ~Copyable>(
 }
 
 private func quickJSClassCallbackReturnValue(
-  _ result: consuming JSResult<QJSValue>,
+  _ result: borrowing QJSCallbackReturn,
   in contextRef: OpaquePointer
 ) -> CQuickJSValue {
   // QuickJS takes ownership of callback return values and of values passed
-  // to JS_Throw. The `QJSValue` is a non-owning local view whose backing
+  // to JS_Throw. The carrier is a non-owning local view whose backing
   // reference stays with its arena, so hand the engine a duplicate.
-  switch consume result {
-  case .value(let value):
-    return JS_DupValue(contextRef, value.value)
-  case .exception(let error):
-    return JS_Throw(contextRef, JS_DupValue(contextRef, error.value))
+  if result.isException {
+    return JS_Throw(contextRef, JS_DupValue(contextRef, result.value))
   }
+  return JS_DupValue(contextRef, result.value)
 }
 
 private func quickJSAtomString(_ atom: JSAtom, in contextRef: OpaquePointer) -> String? {

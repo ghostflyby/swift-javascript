@@ -104,7 +104,7 @@ private enum TypedArraySurfaceExposesShape: ScriptEngineAssertion {
       let length = typedArray.length
       let byteLength = typedArray.byteLength
       let byteOffset = typedArray.byteOffset
-      let bufferByteLength = typedArray.buffer.byteLength
+      let bufferByteLength = typedArray.buffer().byteLength
       let zeroedBytes = typedArray.bytes
 
       typedArray.withUnsafeMutableBytes { rawBuffer in
@@ -158,7 +158,7 @@ private enum TypedArraySurfaceSlicesNonZeroOffset: ScriptEngineAssertion {
       let sliceLength = slice.length
       let sliceByteLength = slice.byteLength
       let sliceByteOffset = slice.byteOffset
-      let sliceBufferByteLength = slice.buffer.byteLength
+      let sliceBufferByteLength = slice.buffer().byteLength
       let sliceBytes = slice.bytes
 
       // Open-ended slice: core derives the element count from the remaining
@@ -277,6 +277,7 @@ private enum BuffersWrapOnlyMatchingValues: ScriptEngineAssertion {
 // associated type of the generic parameter (same shape as the S9 helpers).
 
 /// Evaluate `source` and return its value view, or `nil` for an exception.
+@_lifetime(borrow scope)
 private func surfaceValue<C: JSInstantContext & ~Copyable>(
   _ contextType: C.Type,
   in scope: borrowing C,

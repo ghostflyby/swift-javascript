@@ -210,18 +210,29 @@ private enum NestedCallbackUsesValueCreatedByOuterCallbackViaJSRelay: ScriptEngi
       ic.installGlobalFunction(named: "outer") { c, _, _ in
         let created = c.makeString("payload-from-A")
         let relay = c.getGlobalProperty(forKey: "relay")
-        let relayResult = relay.call(arguments: [created.asCallArgument()], in: c)
-        switch consume relayResult {
-        case .value(let acknowledgement):
-          return c.return(c.makeString("relay:" + acknowledgement.toString()))
-        case .exception:
+        let callArguments = [created.asCallArgument()]
+        let acknowledgementText = callArguments.withUnsafeBufferPointer {
+          buffer -> String? in
+          let result = relay.call(
+            arguments: Span(_unsafeStart: buffer.baseAddress!, count: buffer.count),
+            in: c
+          )
+          switch consume result {
+          case .value(let acknowledgement):
+            return acknowledgement.toString()
+          case .exception:
+            return nil
+          }
+        }
+        guard let acknowledgementText else {
           // 不应发生:B 正常返回;异常经 outer 的调用结果在外层分支统一暴露。
           return c.throwUndefined()
         }
+        return c.return(c.makeString("relay:" + acknowledgementText))
       }
 
       let outer = ic.getGlobalProperty(forKey: "outer")
-      let outerResult = outer.call(arguments: [], in: ic)
+      let outerResult = outer.call(arguments: Span(), in: ic)
       switch consume outerResult {
       case .value(let value):
         #expect(value.toString() == "relay:ack-from-B")

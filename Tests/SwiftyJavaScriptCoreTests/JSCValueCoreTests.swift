@@ -14,7 +14,7 @@ import Testing
 // receiver, so every call on a value view is evaluated into a Copyable result
 // before the assertion.
 
-private func predicates<V: SwiftJavaScript.JSValue & ~Copyable>(
+private func predicates<V: SwiftJavaScript.JSValue & ~Copyable & ~Escapable>(
   _ value: borrowing V
 ) -> [Bool] {
   [
@@ -39,6 +39,7 @@ struct JSCValueCoreTests {
     return (runtime, context)
   }
 
+  @_lifetime(borrow scope)
   private func makeObject(
     in context: JSGlobalContextRef,
     on scope: borrowing JSCInstantContext

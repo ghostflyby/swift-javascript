@@ -43,6 +43,7 @@ private let jsClassRegistry = SwiftJavaScript.JSClassMapRegistry<
   JavaScriptCoreClassCacheKey, JSCClass
 >()
 
+@_lifetime(borrow context)
 private func javaScriptCorePrivateData(
   from value: JSValueRef,
   in context: JSGlobalContextRef
@@ -54,6 +55,7 @@ private func javaScriptCorePrivateData(
   return .value(JSObjectGetPrivate(objectRef))
 }
 
+@_lifetime(borrow context)
 private func makeJavaScriptCoreObjectResultHandle(
   of jsClass: JSClassRef,
   privateData: UnsafeMutableRawPointer?,
@@ -97,6 +99,7 @@ extension JSCInstantContext {
     }
   }
 
+  @_lifetime(borrow self)
   public func makeHostObject(
     of jsClass: JSCClass,
     privateData: UnsafeMutableRawPointer
@@ -172,9 +175,8 @@ private let autoClassInitializeCallback: JSObjectInitializeCallback = { ctx, obj
   }
 
   if let initialize = storage.definition.initialize {
-    withRememberedClassObjectValue(ctx, object: object) { context, thisValue in
-      initialize(thisValue, context)
-    }
+    let context = makeRememberedClassCallbackContext(ctx, object)
+    initialize(JSCCallArgument(ref: object), context)
   }
 }
 
@@ -186,9 +188,7 @@ private let autoClassFinalizeCallback: JSObjectFinalizeCallback = { object in
   }
 
   if let finalize = storage.definition.finalize {
-    withStoredClassObjectValue(object) { _, thisValue in
-      finalize(thisValue)
-    }
+    finalize(JSCCallArgument(ref: object))
   }
 
   let remaining = storage.finalizeDepth - 1
@@ -214,7 +214,7 @@ private func withAutoDynamicPropertyCallbackInput<R>(
   propertyName: JSStringRef?,
   _ body: (
     JSCAutoClassDefinition, borrowing JSCInstantContext,
-    borrowing JSCValue, String
+    JSCCallArgument, String
   ) -> R
 ) -> R? {
   guard let ctx, let object, let propertyName,
@@ -224,15 +224,15 @@ private func withAutoDynamicPropertyCallbackInput<R>(
   }
 
   let key = javaScriptCoreString(propertyName)
-  return withRememberedClassObjectValue(ctx, object: object) { context, thisValue in
-    body(definition, context, thisValue, key)
+  return withRememberedClassObjectValue(ctx, object: object) { context, _ in
+    body(definition, context, JSCCallArgument(ref: object), key)
   }
 }
 
 private func autoDynamicGetPropertyValue(
   definition: JSCAutoClassDefinition,
   context: borrowing JSCInstantContext,
-  thisValue: borrowing JSCValue,
+  thisValue: JSCCallArgument,
   key: String,
   ctx: JSContextRef?,
   exception: UnsafeMutablePointer<JSValueRef?>?
@@ -242,7 +242,7 @@ private func autoDynamicGetPropertyValue(
       in: context,
       on: thisValue,
       forKey: key
-    ).toPrivateResult(),
+    ),
     in: ctx,
     exception: exception
   )
@@ -251,9 +251,9 @@ private func autoDynamicGetPropertyValue(
 private func autoDynamicSetPropertyCallbackResult(
   definition: JSCAutoClassDefinition,
   context: borrowing JSCInstantContext,
-  thisValue: borrowing JSCValue,
+  thisValue: JSCCallArgument,
   key: String,
-  newValue: borrowing JSCValue,
+  newValue: JSCCallArgument,
   exception: UnsafeMutablePointer<JSValueRef?>?
 ) -> Bool {
   if let error = definition.setDynamicPropertyException(
@@ -262,13 +262,8 @@ private func autoDynamicSetPropertyCallbackResult(
     forKey: key,
     to: newValue
   ) {
-    let privateResult = JSResult<JSCValue>.exception(error)
-      .toPrivateResult()
-    guard case .exception(let errorRef) = privateResult else {
-      return true
-    }
     return javaScriptCoreCallbackSucceeded(
-      exceptionValue: errorRef,
+      exceptionValue: error.ref,
       exception: exception
     )
   }
@@ -282,7 +277,7 @@ private func withAutoStaticValueCallbackInput<R>(
   _ body: (
     SwiftJavaScript.JSStaticValue<JSCContext>,
     borrowing JSCInstantContext,
-    borrowing JSCValue
+    JSCCallArgument
   ) -> R
 ) -> R? {
   guard let ctx, let object, let propertyName,
@@ -301,8 +296,8 @@ private func withAutoStaticValueCallbackInput<R>(
     return nil
   }
 
-  return withRememberedClassObjectValue(ctx, object: object) { context, thisValue in
-    body(valueDefinition, context, thisValue)
+  return withRememberedClassObjectValue(ctx, object: object) { context, _ in
+    body(valueDefinition, context, JSCCallArgument(ref: object))
   }
 }
 
@@ -313,7 +308,7 @@ private func withAutoStaticFunctionCallbackInput<R>(
   _ body: (
     SwiftJavaScript.JSStaticFunction<JSCContext>,
     borrowing JSCInstantContext,
-    borrowing JSCValue
+    JSCCallArgument
   ) ->
     R
 ) -> R? {
@@ -323,7 +318,8 @@ private func withAutoStaticFunctionCallbackInput<R>(
     return nil
   }
 
-  return withRememberedClassObjectValue(ctx, object: thisObject) { context, thisValue in
+  return withRememberedClassObjectValue(ctx, object: thisObject) { context, _ in
+    let thisValue = JSCCallArgument(ref: thisObject)
     let functionValue = JSCValue(ref: function, in: context)
     let functionName: String
     switch functionValue.getProperty("name", in: context) {
@@ -347,8 +343,8 @@ private func withAutoStaticFunctionCallbackInput<R>(
 private func autoStaticSetPropertyCallbackResult(
   valueDefinition: SwiftJavaScript.JSStaticValue<JSCContext>,
   context: borrowing JSCInstantContext,
-  thisValue: borrowing JSCValue,
-  newValue: borrowing JSCValue,
+  thisValue: JSCCallArgument,
+  newValue: JSCCallArgument,
   exception: UnsafeMutablePointer<JSValueRef?>?
 ) -> Bool {
   let failure = valueDefinition.setPropertyException(
@@ -376,7 +372,7 @@ private let autoStaticValueGetPropertyCallback: JSObjectGetPropertyCallback = {
     propertyName: propertyName
   ) { valueDefinition, context, thisValue in
     javaScriptCoreCallbackReturnValue(
-      valueDefinition.propertyValue(in: context, on: thisValue).toPrivateResult(),
+      valueDefinition.propertyValue(in: context, on: thisValue),
       in: ctx,
       exception: exception
     )
@@ -394,12 +390,11 @@ private let autoStaticValueSetPropertyCallback: JSObjectSetPropertyCallback = {
     object: object,
     propertyName: propertyName
   ) { valueDefinition, context, thisValue in
-    let newValue = JSCValue(ref: value, in: context)
     return autoStaticSetPropertyCallbackResult(
       valueDefinition: valueDefinition,
       context: context,
       thisValue: thisValue,
-      newValue: newValue,
+      newValue: JSCCallArgument(ref: value),
       exception: exception
     )
   }
@@ -414,7 +409,7 @@ private let autoStaticFunctionCallAsFunctionCallback: JSObjectCallAsFunctionCall
     thisObject: thisObject
   ) { functionDefinition, context, thisValue in
     let result = withJavaScriptCoreArguments(arguments, count: Int(argumentCount)) { args in
-      functionDefinition.callResult(in: context, on: thisValue, with: args).toPrivateResult()
+      functionDefinition.callResult(in: context, on: thisValue, with: args)
     }
     return javaScriptCoreCallbackReturnValue(
       result,
@@ -459,13 +454,12 @@ private func installAutoDynamicCallbacks(
         object: object,
         propertyName: propertyName
       ) { definition, context, thisValue, key in
-        let newValue = JSCValue(ref: value, in: context)
         return autoDynamicSetPropertyCallbackResult(
           definition: definition,
           context: context,
           thisValue: thisValue,
           key: key,
-          newValue: newValue,
+          newValue: JSCCallArgument(ref: value),
           exception: exception
         )
       }

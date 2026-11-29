@@ -35,16 +35,18 @@ package func javaScriptCorePropertyNamesForHandle(
   javaScriptCorePropertyNames(on: object, in: context)
 }
 
+@_lifetime(borrow context)
 package func javaScriptCoreGetStaticStringPropertyHandle(
   _ key: StaticString,
   on object: JSValueRef,
   in context: JSGlobalContextRef
 ) -> JSResult<JSValueRef>? {
-  withJavaScriptCoreString(key) { keyRef in
+  withJavaScriptCoreString(key, in: context) { keyRef in
     javaScriptCoreGetStringProperty(keyRef, on: object, in: context)
   }
 }
 
+@_lifetime(borrow context)
 package func javaScriptCoreGetPropertyStringKeyHandle(
   _ key: JSStringRef,
   on object: JSValueRef,
@@ -89,6 +91,7 @@ package func javaScriptCoreSetPropertyStringKeyHandle(
   }
 }
 
+@_lifetime(borrow context)
 package func javaScriptCoreGetValuePropertyHandle(
   _ key: JSValueRef,
   on object: JSValueRef,
@@ -97,6 +100,7 @@ package func javaScriptCoreGetValuePropertyHandle(
   javaScriptCoreGetProperty(key, on: object, in: context)
 }
 
+@_lifetime(borrow context)
 package func javaScriptCoreGetIndexPropertyHandle(
   at index: UInt32,
   on object: JSValueRef,
@@ -297,6 +301,7 @@ private func javaScriptCoreArrayElements(
   return result
 }
 
+@_lifetime(borrow context)
 private func javaScriptCoreGetStringProperty(
   _ key: JSStringRef,
   on object: JSValueRef,
@@ -312,6 +317,7 @@ private func javaScriptCoreGetStringProperty(
   }
 }
 
+@_lifetime(borrow context)
 private func javaScriptCoreGetProperty(
   _ key: JSValueRef,
   on object: JSValueRef,
@@ -327,6 +333,7 @@ private func javaScriptCoreGetProperty(
   }
 }
 
+@_lifetime(borrow context)
 private func javaScriptCoreGetProperty(
   at index: UInt32,
   on object: JSValueRef,
@@ -342,6 +349,7 @@ private func javaScriptCoreGetProperty(
   }
 }
 
+@_lifetime(borrow context)
 private func javaScriptCoreSetStringProperty(
   _ key: JSStringRef,
   on object: JSValueRef,
@@ -369,6 +377,7 @@ private func javaScriptCoreSetStringProperty(
   }
 }
 
+@_lifetime(borrow context)
 private func javaScriptCoreSetProperty(
   _ key: JSValueRef,
   on object: JSValueRef,
@@ -396,6 +405,7 @@ private func javaScriptCoreSetProperty(
   }
 }
 
+@_lifetime(borrow context)
 private func javaScriptCoreSetProperty(
   at index: UInt32,
   on object: JSValueRef,
@@ -443,6 +453,7 @@ private func javaScriptCoreHasProperty(
   }
 }
 
+@_lifetime(borrow context)
 private func javaScriptCoreDeleteStringProperty(
   _ key: JSStringRef,
   on object: JSValueRef,
@@ -461,6 +472,7 @@ private func javaScriptCoreDeleteStringProperty(
   }
 }
 
+@_lifetime(borrow context)
 private func javaScriptCoreDeleteProperty(
   _ key: JSValueRef,
   on object: JSValueRef,

@@ -222,10 +222,15 @@ extension QJSValue {
   public func toObject(
     in context: borrowing QJSInstantContext
   ) -> JSResult<QJSValue> {
-    bridgeQJSValueResult(
-      quickJSToObject(value, in: context.contextRef),
-      in: context
-    )
+    let result = quickJSToObjectResult(value, in: context.contextRef)
+    switch consume result {
+    case .value(let created):
+      let object = context.adoptCreated(created)
+      return .value(object)
+    case .exception(let thrown):
+      let exception = context.adoptCreated(thrown)
+      return .exception(exception)
+    }
   }
 
   public func isArray(in context: borrowing QJSInstantContext) -> Bool {
@@ -396,7 +401,7 @@ extension QJSValue {
   @_lifetime(borrow context)
   public func toObject(in context: isolated QJSContext = #isolation) -> JSResult<QJSValue> {
     bridgeQJSValueResult(
-      quickJSToObject(value, in: context.contextRef),
+      quickJSToObjectResult(value, in: context.contextRef),
       in: context
     )
   }
@@ -562,14 +567,16 @@ private func bridgeQJSValueResult(
   _ result: consuming JSResult<CQuickJSValue>?,
   in context: borrowing QJSInstantContext
 ) -> JSResult<QJSValue> {
-  guard let result else {
-    preconditionFailure("JSValue operation unexpectedly returned nil")
-  }
   switch consume result {
-  case .value(let created):
-    return .value(context.adoptCreated(created))
-  case .exception(let thrown):
-    return .exception(context.adoptCreated(thrown))
+  case .some(let result):
+    switch consume result {
+    case .value(let created):
+      return .value(context.adoptCreated(created))
+    case .exception(let thrown):
+      return .exception(context.adoptCreated(thrown))
+    }
+  case .none:
+    preconditionFailure("JSValue operation unexpectedly returned nil")
   }
 }
 
@@ -578,13 +585,15 @@ private func bridgeQJSValueResult(
   _ result: consuming JSResult<CQuickJSValue>?,
   in context: isolated QJSContext
 ) -> JSResult<QJSValue> {
-  guard let result else {
-    preconditionFailure("JSValue operation unexpectedly returned nil")
-  }
   switch consume result {
-  case .value(let created):
-    return .value(context.adoptCreated(created))
-  case .exception(let thrown):
-    return .exception(context.adoptCreated(thrown))
+  case .some(let result):
+    switch consume result {
+    case .value(let created):
+      return .value(context.adoptCreated(created))
+    case .exception(let thrown):
+      return .exception(context.adoptCreated(thrown))
+    }
+  case .none:
+    preconditionFailure("JSValue operation unexpectedly returned nil")
   }
 }

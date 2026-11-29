@@ -180,16 +180,19 @@ public actor JSCContext: SwiftJavaScript.JSContext {
   // below creates or settles an engine reference on the context default scope
   // through these two.
 
+  @_lifetime(borrow self)
   package func adoptCreatedHandle(_ ref: JSValueRef) -> JSCValue {
-    JSCValue(ref: defaultScope.trackCreatedHandle(ref), contextRef: contextRef)
+    JSCValue(ref: defaultScope.trackCreatedHandle(ref), context: self)
   }
 
+  @_lifetime(borrow self)
   package func anchorBorrowedHandle(_ ref: JSValueRef) -> JSCValue {
-    JSCValue(ref: defaultScope.claimAndTrackHandle(ref), contextRef: contextRef)
+    JSCValue(ref: defaultScope.claimAndTrackHandle(ref), context: self)
   }
 
   // MARK: - Value factories
 
+  @_lifetime(borrow self)
   public func makeString(_ value: String) -> JSCValue {
     guard let ref = javaScriptCoreMakeStringValueHandle(value, contextRef) else {
       preconditionFailure("makeStringValueHandle failed")
@@ -197,6 +200,7 @@ public actor JSCContext: SwiftJavaScript.JSContext {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeString(from key: borrowing JSCPropertyStringKey) -> JSCValue {
     guard
       let ref = javaScriptCoreMakeStringValueHandle(
@@ -209,6 +213,7 @@ public actor JSCContext: SwiftJavaScript.JSContext {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeNumber(_ value: Double) -> JSCValue {
     guard let ref = javaScriptCoreMakeNumberValueHandle(value, contextRef) else {
       preconditionFailure("makeNumberValueHandle failed")
@@ -216,6 +221,7 @@ public actor JSCContext: SwiftJavaScript.JSContext {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeBoolean(_ value: Bool) -> JSCValue {
     guard let ref = javaScriptCoreMakeBooleanValueHandle(value, contextRef) else {
       preconditionFailure("makeBooleanValueHandle failed")
@@ -223,6 +229,7 @@ public actor JSCContext: SwiftJavaScript.JSContext {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeNull() -> JSCValue {
     guard let ref = javaScriptCoreMakeNullValueHandle(contextRef) else {
       preconditionFailure("makeNullValueHandle failed")
@@ -230,6 +237,7 @@ public actor JSCContext: SwiftJavaScript.JSContext {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeUndefined() -> JSCValue {
     guard let ref = javaScriptCoreMakeUndefinedValueHandle(contextRef) else {
       preconditionFailure("makeUndefinedValueHandle failed")
@@ -237,6 +245,7 @@ public actor JSCContext: SwiftJavaScript.JSContext {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeObject() -> JSCValue {
     guard let result = javaScriptCoreMakeObjectResultHandle(contextRef) else {
       preconditionFailure("makeObjectResultHandle failed")
@@ -249,6 +258,7 @@ public actor JSCContext: SwiftJavaScript.JSContext {
     }
   }
 
+  @_lifetime(borrow self)
   public func makeArray() -> JSCValue {
     guard let result = javaScriptCoreMakeArrayResultHandle(contextRef) else {
       preconditionFailure("makeArrayResultHandle failed")
@@ -263,6 +273,7 @@ public actor JSCContext: SwiftJavaScript.JSContext {
 
   /// The creation reference is adopted by the context default scope, so the
   /// function outlives any single window.
+  @_lifetime(borrow self)
   public func makeFunction(
     named name: String,
     callback: @escaping JSFunctionCallback<JSCInstantContext>
@@ -277,7 +288,7 @@ public actor JSCContext: SwiftJavaScript.JSContext {
       preconditionFailure("makeFunctionValueHandle could not create function")
     }
     defaultScope.trackOnDefaultFrame(ref)
-    return JSCValue(ref: ref, contextRef: contextRef)
+    return JSCValue(ref: ref, context: self)
   }
 
   // MARK: - Persistent bindings
@@ -294,12 +305,13 @@ public actor JSCContext: SwiftJavaScript.JSContext {
     )
   }
 
+  @_lifetime(borrow self)
   public func resolve(_ handle: JSCPersistentHandle) -> JSCValue? {
     guard let ref = persistentBindings.borrowLive(handle.identity) else {
       return nil
     }
     defaultScope.frame.track(ref)
-    return JSCValue(ref: ref, contextRef: contextRef)
+    return JSCValue(ref: ref, context: self)
   }
 
   // MARK: - Self-owning inputs
@@ -320,15 +332,17 @@ public actor JSCContext: SwiftJavaScript.JSContext {
 
   // MARK: - Global object
 
+  @_lifetime(borrow self)
   public func globalObjectValue() -> JSCValue {
     guard let ref = javaScriptCoreGlobalObjectValueHandle(contextRef) else {
       preconditionFailure("JSCContext.globalObjectValue could not get global object")
     }
-    return JSCValue(ref: ref, contextRef: contextRef)
+    return JSCValue(ref: ref, context: self)
   }
 
   /// Read a global property. A failed read is reported as `undefined`: the
   /// engine's exception reference is settled instead of being dropped.
+  @_lifetime(borrow self)
   public func getGlobalProperty(forKey key: StaticString) -> JSCValue {
     guard let global = javaScriptCoreGlobalObjectValueHandle(contextRef) else {
       preconditionFailure("JSCContext.getGlobalProperty could not get global object")
@@ -378,6 +392,7 @@ public actor JSCContext: SwiftJavaScript.JSContext {
 
   // MARK: - Scripts
 
+  @_lifetime(borrow self)
   public func evaluateScript(
     _ script: borrowing JSCPreparedScript,
     sourceURL: String?,

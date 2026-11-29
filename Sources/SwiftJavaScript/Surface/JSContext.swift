@@ -72,12 +72,12 @@ public protocol JSContext: Actor, Hashable {
   where PropertyStringKey.Context == Self
   associatedtype PreparedScript: JSPreparedScript & ~Copyable
   where PreparedScript.Context == Self
-  associatedtype ArrayBuffer: JSArrayBuffer & ~Copyable & ~Escapable
+  associatedtype ArrayBuffer: JSArrayBuffer & ~Copyable
   where
     ArrayBuffer.Context == Self,
     ArrayBuffer.Value == Value,
     ArrayBuffer.InstantContext == InstantContext
-  associatedtype TypedArray: JSTypedArray & ~Copyable & ~Escapable
+  associatedtype TypedArray: JSTypedArray & ~Copyable
   where
     TypedArray.Context == Self,
     TypedArray.Value == Value,

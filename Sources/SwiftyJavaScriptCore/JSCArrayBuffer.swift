@@ -9,19 +9,23 @@ import SwiftJavaScript
 // access, and the arena adoption.
 
 /// The JavaScriptCore ArrayBuffer wrapper.
-public struct JSCArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable, ~Escapable {
+public struct JSCArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable {
   public typealias Context = JSCContext
   public typealias Value = JSCValue
   public typealias InstantContext = JSCInstantContext
 
-  package let value: JSCValue
+  package let rawRef: JSValueRef
+  package let contextRef: JSGlobalContextRef
 
-  package init(value: consuming JSCValue) {
-    self.value = value
+  package init(rawRef: JSValueRef, contextRef: JSGlobalContextRef) {
+    self.rawRef = rawRef
+    self.contextRef = contextRef
   }
 
-  public borrowing func withValue<R: ~Copyable>(_ body: (borrowing JSCValue) -> R) -> R {
-    body(value)
+  public borrowing func withValue<R: ~Copyable>(
+    _ body: (borrowing JSCValue) -> R
+  ) -> R {
+    body(JSCValue(ref: rawRef, contextRef: contextRef))
   }
 
   // MARK: - Construction
@@ -38,7 +42,7 @@ public struct JSCArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable, ~Escapab
     else {
       preconditionFailure("Failed to create ArrayBuffer")
     }
-    self.init(value: value)
+    self.init(rawRef: value.ref, contextRef: context.contextRef)
   }
 
   public init(copying bytes: [UInt8], in context: borrowing JSCInstantContext) {
@@ -51,7 +55,7 @@ public struct JSCArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable, ~Escapab
     else {
       preconditionFailure("Failed to create ArrayBuffer from bytes")
     }
-    self.init(value: value)
+    self.init(rawRef: value.ref, contextRef: context.contextRef)
   }
 
   public init(
@@ -67,7 +71,7 @@ public struct JSCArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable, ~Escapab
     else {
       preconditionFailure("Failed to create ArrayBuffer from bytes")
     }
-    self.init(value: value)
+    self.init(rawRef: value.ref, contextRef: context.contextRef)
   }
 
   public init?(
@@ -77,7 +81,8 @@ public struct JSCArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable, ~Escapab
     guard value.isArrayBuffer(in: context) else {
       return nil
     }
-    self.init(value: context.anchorBorrowedHandle(value.ref))
+    let anchored = context.anchorBorrowedHandle(value.ref)
+    self.init(rawRef: anchored.ref, contextRef: context.contextRef)
   }
 
   // MARK: - Bytes
@@ -85,7 +90,7 @@ public struct JSCArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable, ~Escapab
   public var byteLength: Int {
     guard
       let length = javaScriptCoreArrayBufferByteLengthForHandle(
-        value.ref, in: value.contextRef)
+        rawRef, in: contextRef)
     else {
       preconditionFailure("Failed to read ArrayBuffer byteLength")
     }
@@ -100,7 +105,7 @@ public struct JSCArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable, ~Escapab
     _ body: (UnsafeRawBufferPointer) -> R
   ) -> R {
     let byteLength = self.byteLength
-    let access = javaScriptCoreArrayBufferBytesPtrForHandle(value.ref, in: value.contextRef)
+    let access = javaScriptCoreArrayBufferBytesPtrForHandle(rawRef, in: contextRef)
     guard !access.hadException else {
       preconditionFailure("Failed to access ArrayBuffer bytes")
     }
@@ -111,7 +116,7 @@ public struct JSCArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable, ~Escapab
     _ body: (UnsafeMutableRawBufferPointer) -> R
   ) -> R {
     let byteLength = self.byteLength
-    let access = javaScriptCoreArrayBufferBytesPtrForHandle(value.ref, in: value.contextRef)
+    let access = javaScriptCoreArrayBufferBytesPtrForHandle(rawRef, in: contextRef)
     guard !access.hadException else {
       preconditionFailure("Failed to access mutable ArrayBuffer bytes")
     }
@@ -120,20 +125,24 @@ public struct JSCArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable, ~Escapab
 }
 
 /// The JavaScriptCore TypedArray wrapper.
-public struct JSCTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable, ~Escapable {
+public struct JSCTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable {
   public typealias Context = JSCContext
   public typealias Value = JSCValue
   public typealias InstantContext = JSCInstantContext
   public typealias Buffer = JSCArrayBuffer
 
-  package let value: JSCValue
+  package let rawRef: JSValueRef
+  package let contextRef: JSGlobalContextRef
 
-  package init(value: consuming JSCValue) {
-    self.value = value
+  package init(rawRef: JSValueRef, contextRef: JSGlobalContextRef) {
+    self.rawRef = rawRef
+    self.contextRef = contextRef
   }
 
-  public borrowing func withValue<R: ~Copyable>(_ body: (borrowing JSCValue) -> R) -> R {
-    body(value)
+  public borrowing func withValue<R: ~Copyable>(
+    _ body: (borrowing JSCValue) -> R
+  ) -> R {
+    body(JSCValue(ref: rawRef, contextRef: contextRef))
   }
 
   // MARK: - Construction
@@ -150,7 +159,8 @@ public struct JSCTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable, ~Escapable
     else {
       preconditionFailure("Failed to create TypedArray")
     }
-    self.init(value: context.adoptCreatedHandle(ref))
+    let tracked = context.adoptCreatedHandle(ref)
+    self.init(rawRef: tracked.ref, contextRef: context.contextRef)
   }
 
   public init(
@@ -165,7 +175,7 @@ public struct JSCTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable, ~Escapable
       precondition(length >= 0, "TypedArray length must be non-negative")
     }
 
-    let bufferRef = buffer.value.ref
+    let bufferRef = buffer.rawRef
     let ref: JSValueRef?
     if let length {
       ref = javaScriptCoreMakeTypedArrayHandle(
@@ -194,7 +204,8 @@ public struct JSCTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable, ~Escapable
     guard let ref else {
       preconditionFailure("Failed to create TypedArray from ArrayBuffer")
     }
-    self.init(value: context.adoptCreatedHandle(ref))
+    let tracked = context.adoptCreatedHandle(ref)
+    self.init(rawRef: tracked.ref, contextRef: context.contextRef)
   }
 
   public init?(
@@ -204,14 +215,15 @@ public struct JSCTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable, ~Escapable
     guard value.isTypedArray(in: context) else {
       return nil
     }
-    self.init(value: context.anchorBorrowedHandle(value.ref))
+    let anchored = context.anchorBorrowedHandle(value.ref)
+    self.init(rawRef: anchored.ref, contextRef: context.contextRef)
   }
 
   // MARK: - Shape
 
   public var kind: JSTypedArrayKind {
     guard
-      let kind = javaScriptCoreTypedArrayKindForHandle(value.ref, in: value.contextRef)
+      let kind = javaScriptCoreTypedArrayKindForHandle(rawRef, in: contextRef)
     else {
       preconditionFailure("Wrapped value is not a TypedArray")
     }
@@ -220,7 +232,7 @@ public struct JSCTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable, ~Escapable
 
   public var length: Int {
     guard
-      let length = javaScriptCoreTypedArrayLengthForHandle(value.ref, in: value.contextRef)
+      let length = javaScriptCoreTypedArrayLengthForHandle(rawRef, in: contextRef)
     else {
       preconditionFailure("Failed to read TypedArray length")
     }
@@ -230,7 +242,7 @@ public struct JSCTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable, ~Escapable
   public var byteLength: Int {
     guard
       let byteLength = javaScriptCoreTypedArrayByteLengthForHandle(
-        value.ref, in: value.contextRef)
+        rawRef, in: contextRef)
     else {
       preconditionFailure("Failed to read TypedArray byteLength")
     }
@@ -240,7 +252,7 @@ public struct JSCTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable, ~Escapable
   public var byteOffset: Int {
     guard
       let byteOffset = javaScriptCoreTypedArrayByteOffsetForHandle(
-        value.ref, in: value.contextRef)
+        rawRef, in: contextRef)
     else {
       preconditionFailure("Failed to read TypedArray byteOffset")
     }
@@ -249,11 +261,10 @@ public struct JSCTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable, ~Escapable
 
   /// JavaScriptCore returns the buffer as an unprotected object reference, so
   /// the wrapper adopts it into the context default scope exactly once.
-  @_lifetime(borrow self)
   public func buffer() -> JSCArrayBuffer {
-    let contextRef = value.contextRef
+    let contextRef = contextRef
     guard
-      let bufferRef = javaScriptCoreTypedArrayBufferForHandle(value.ref, in: contextRef)
+      let bufferRef = javaScriptCoreTypedArrayBufferForHandle(rawRef, in: contextRef)
     else {
       preconditionFailure("Failed to read TypedArray buffer")
     }
@@ -261,8 +272,7 @@ public struct JSCTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable, ~Escapable
       preconditionFailure("TypedArray buffer requires an open context default scope")
     }
     target.track(bufferRef)
-    return JSCArrayBuffer(
-      value: JSCValue(ref: bufferRef, contextRef: contextRef))
+    return JSCArrayBuffer(rawRef: bufferRef, contextRef: contextRef)
   }
 
   // MARK: - Bytes
@@ -275,7 +285,7 @@ public struct JSCTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable, ~Escapable
     _ body: (UnsafeRawBufferPointer) -> R
   ) -> R {
     let byteLength = self.byteLength
-    let access = javaScriptCoreTypedArrayBytesPtrForHandle(value.ref, in: value.contextRef)
+    let access = javaScriptCoreTypedArrayBytesPtrForHandle(rawRef, in: contextRef)
     guard !access.hadException else {
       preconditionFailure("Failed to access TypedArray bytes")
     }
@@ -289,7 +299,7 @@ public struct JSCTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable, ~Escapable
     _ body: (UnsafeMutableRawBufferPointer) -> R
   ) -> R {
     let byteLength = self.byteLength
-    let access = javaScriptCoreTypedArrayBytesPtrForHandle(value.ref, in: value.contextRef)
+    let access = javaScriptCoreTypedArrayBytesPtrForHandle(rawRef, in: contextRef)
     guard !access.hadException else {
       preconditionFailure("Failed to access mutable TypedArray bytes")
     }
@@ -304,6 +314,7 @@ public struct JSCTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable, ~Escapable
 // the driver call and the arena adoption.
 
 extension JSCInstantContext: JSArrayBufferHostScope {
+  @_lifetime(borrow self)
   package func adoptArrayBufferBytesNoCopy(
     bytes: UnsafeMutableRawPointer?,
     byteLength: Int,

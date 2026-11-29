@@ -18,6 +18,18 @@ public protocol JSValueEncodable: ~Copyable, SendableMetatype {
 }
 
 extension JSValueEncodable where Self: ~Copyable {
+  /// Fallback for types that only implement the throwing encode path.
+  @_lifetime(borrow context)
+  public func toSurfaceValue<C: JSValueScope & ~Copyable>(
+    in context: borrowing C
+  ) -> C.Value {
+    do {
+      return try tryEncodeSurface(in: context)
+    } catch {
+      return context.persist(context.makeUndefined())
+    }
+  }
+
   @_lifetime(borrow context)
   public func tryEncodeSurface<C: JSValueScope & ~Copyable>(
     in context: borrowing C

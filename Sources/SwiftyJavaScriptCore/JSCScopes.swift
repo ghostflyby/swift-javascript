@@ -24,7 +24,7 @@ public struct JSCInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
 
   @_lifetime(borrow self)
   public func value(from argument: borrowing JSCCallArgument) -> JSCValue {
-    JSCValue(ref: argument.ref, contextRef: contextRef)
+    JSCValue(ref: argument.ref, in: self)
   }
 
   package init(contextRef: JSGlobalContextRef) {
@@ -39,28 +39,33 @@ public struct JSCInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
 
   // MARK: - Ledger primitives
 
+  @_lifetime(borrow self)
   package func adoptCreatedHandle(_ ref: JSValueRef) -> JSCValue {
-    JSCValue(ref: core.trackCreatedHandle(ref), contextRef: core.contextRef)
+    JSCValue(ref: core.trackCreatedHandle(ref), in: self)
   }
 
+  @_lifetime(borrow self)
   package func anchorBorrowedHandle(_ ref: JSValueRef) -> JSCValue {
-    JSCValue(ref: core.claimAndTrackHandle(ref), contextRef: core.contextRef)
+    JSCValue(ref: core.claimAndTrackHandle(ref), in: self)
   }
 
   // MARK: - Scope operations
 
+  @_lifetime(borrow self)
   public func persist(_ value: borrowing JSCValue) -> JSCValue {
     core.transferToDefaultFrame(value.ref)
-    return JSCValue(ref: value.ref, contextRef: core.contextRef)
+    return JSCValue(ref: value.ref, in: self)
   }
 
   @available(*, noasync)
+  @_lifetime(borrow self)
   public func localValue(_ value: borrowing JSCValue) -> JSCValue {
-    JSCValue(ref: value.ref, contextRef: core.contextRef)
+    JSCValue(ref: value.ref, in: self)
   }
 
   // MARK: - Value factories
 
+  @_lifetime(borrow self)
   public func makeString(_ value: String) -> JSCValue {
     guard let ref = javaScriptCoreMakeStringValueHandle(value, core.contextRef) else {
       preconditionFailure("makeStringValueHandle failed")
@@ -68,6 +73,7 @@ public struct JSCInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeString(from key: borrowing JSCPropertyStringKey) -> JSCValue {
     guard
       let ref = javaScriptCoreMakeStringValueHandle(
@@ -80,6 +86,7 @@ public struct JSCInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeNumber(_ value: Double) -> JSCValue {
     guard let ref = javaScriptCoreMakeNumberValueHandle(value, core.contextRef) else {
       preconditionFailure("makeNumberValueHandle failed")
@@ -87,6 +94,7 @@ public struct JSCInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeBoolean(_ value: Bool) -> JSCValue {
     guard let ref = javaScriptCoreMakeBooleanValueHandle(value, core.contextRef) else {
       preconditionFailure("makeBooleanValueHandle failed")
@@ -94,6 +102,7 @@ public struct JSCInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeNull() -> JSCValue {
     guard let ref = javaScriptCoreMakeNullValueHandle(core.contextRef) else {
       preconditionFailure("makeNullValueHandle failed")
@@ -101,6 +110,7 @@ public struct JSCInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeUndefined() -> JSCValue {
     guard let ref = javaScriptCoreMakeUndefinedValueHandle(core.contextRef) else {
       preconditionFailure("makeUndefinedValueHandle failed")
@@ -108,6 +118,7 @@ public struct JSCInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeSymbol(_ value: String) -> JSCValue {
     guard let ref = javaScriptCoreMakeSymbolValueHandle(value, core.contextRef) else {
       preconditionFailure("makeSymbolValueHandle failed")
@@ -115,6 +126,7 @@ public struct JSCInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeObject() -> JSResult<JSCValue> {
     guard let result = javaScriptCoreMakeObjectResultHandle(core.contextRef) else {
       preconditionFailure("makeObjectResultHandle failed")
@@ -127,6 +139,7 @@ public struct JSCInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
     }
   }
 
+  @_lifetime(borrow self)
   public func makeArray() -> JSResult<JSCValue> {
     guard let result = javaScriptCoreMakeArrayResultHandle(core.contextRef) else {
       preconditionFailure("makeArrayResultHandle failed")
@@ -167,13 +180,15 @@ public struct JSCInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
 
   // MARK: - Global object
 
+  @_lifetime(borrow self)
   public func globalObjectValue() -> JSCValue {
     guard let ref = javaScriptCoreGlobalObjectValueHandle(core.contextRef) else {
       preconditionFailure("JSCInstantContext.globalObjectValue could not get global object")
     }
-    return JSCValue(ref: ref, contextRef: core.contextRef)
+    return JSCValue(ref: ref, in: self)
   }
 
+  @_lifetime(borrow self)
   public func getGlobalProperty(forKey key: StaticString) -> JSCValue {
     guard let global = javaScriptCoreGlobalObjectValueHandle(core.contextRef) else {
       preconditionFailure("JSCInstantContext.getGlobalProperty could not get global object")
@@ -226,6 +241,7 @@ public struct JSCInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
       ?? false
   }
 
+  @_lifetime(borrow self)
   public func makeFunction(
     named name: String,
     callback: @escaping JSFunctionCallback<JSCInstantContext>
@@ -240,7 +256,7 @@ public struct JSCInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
       preconditionFailure("makeFunctionValueHandle could not create function")
     }
     core.trackOnDefaultFrame(ref)
-    return JSCValue(ref: ref, contextRef: core.contextRef)
+    return JSCValue(ref: ref, in: self)
   }
 
   // MARK: - Persistent bindings
@@ -253,6 +269,7 @@ public struct JSCInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
   }
 
   @available(*, noasync)
+  @_lifetime(borrow self)
   public func resolve(_ handle: JSCPersistentHandle) -> JSCValue? {
     guard
       let bindings = javaScriptCorePersistentBindings(for: core.contextRef),
@@ -261,7 +278,7 @@ public struct JSCInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
       return nil
     }
     core.frame.track(ref)
-    return JSCValue(ref: ref, contextRef: core.contextRef)
+    return JSCValue(ref: ref, in: self)
   }
 
   // MARK: - Self-owning inputs
@@ -283,6 +300,7 @@ public struct JSCInstantContext: SwiftJavaScript.JSInstantContext, ~Copyable {
 
   // MARK: - Scripts
 
+  @_lifetime(borrow self)
   public func evaluateScript(
     _ script: borrowing JSCPreparedScript,
     sourceURL: String?,
@@ -352,28 +370,33 @@ public struct JSCScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
 
   // MARK: - Ledger primitives
 
+  @_lifetime(borrow self)
   package func adoptCreatedHandle(_ ref: JSValueRef) -> JSCValue {
-    JSCValue(ref: core.trackCreatedHandle(ref), contextRef: core.contextRef)
+    JSCValue(ref: core.trackCreatedHandle(ref), in: self)
   }
 
+  @_lifetime(borrow self)
   package func anchorBorrowedHandle(_ ref: JSValueRef) -> JSCValue {
-    JSCValue(ref: core.claimAndTrackHandle(ref), contextRef: core.contextRef)
+    JSCValue(ref: core.claimAndTrackHandle(ref), in: self)
   }
 
   // MARK: - Scope operations
 
+  @_lifetime(borrow self)
   public func persist(_ value: borrowing JSCValue) -> JSCValue {
     core.transferToDefaultFrame(value.ref)
-    return JSCValue(ref: value.ref, contextRef: core.contextRef)
+    return JSCValue(ref: value.ref, in: self)
   }
 
   @available(*, noasync)
+  @_lifetime(borrow self)
   public func localValue(_ value: borrowing JSCValue) -> JSCValue {
-    JSCValue(ref: value.ref, contextRef: core.contextRef)
+    JSCValue(ref: value.ref, in: self)
   }
 
   // MARK: - Value factories
 
+  @_lifetime(borrow self)
   public func makeString(_ value: String) -> JSCValue {
     guard let ref = javaScriptCoreMakeStringValueHandle(value, core.contextRef) else {
       preconditionFailure("makeStringValueHandle failed")
@@ -381,6 +404,7 @@ public struct JSCScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeString(from key: borrowing JSCPropertyStringKey) -> JSCValue {
     guard
       let ref = javaScriptCoreMakeStringValueHandle(
@@ -393,6 +417,7 @@ public struct JSCScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeNumber(_ value: Double) -> JSCValue {
     guard let ref = javaScriptCoreMakeNumberValueHandle(value, core.contextRef) else {
       preconditionFailure("makeNumberValueHandle failed")
@@ -400,6 +425,7 @@ public struct JSCScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeBoolean(_ value: Bool) -> JSCValue {
     guard let ref = javaScriptCoreMakeBooleanValueHandle(value, core.contextRef) else {
       preconditionFailure("makeBooleanValueHandle failed")
@@ -407,6 +433,7 @@ public struct JSCScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeNull() -> JSCValue {
     guard let ref = javaScriptCoreMakeNullValueHandle(core.contextRef) else {
       preconditionFailure("makeNullValueHandle failed")
@@ -414,6 +441,7 @@ public struct JSCScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeUndefined() -> JSCValue {
     guard let ref = javaScriptCoreMakeUndefinedValueHandle(core.contextRef) else {
       preconditionFailure("makeUndefinedValueHandle failed")
@@ -421,6 +449,7 @@ public struct JSCScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeSymbol(_ value: String) -> JSCValue {
     guard let ref = javaScriptCoreMakeSymbolValueHandle(value, core.contextRef) else {
       preconditionFailure("makeSymbolValueHandle failed")
@@ -428,6 +457,7 @@ public struct JSCScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
     return adoptCreatedHandle(ref)
   }
 
+  @_lifetime(borrow self)
   public func makeObject() -> JSResult<JSCValue> {
     guard let result = javaScriptCoreMakeObjectResultHandle(core.contextRef) else {
       preconditionFailure("makeObjectResultHandle failed")
@@ -440,6 +470,7 @@ public struct JSCScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
     }
   }
 
+  @_lifetime(borrow self)
   public func makeArray() -> JSResult<JSCValue> {
     guard let result = javaScriptCoreMakeArrayResultHandle(core.contextRef) else {
       preconditionFailure("makeArrayResultHandle failed")
@@ -463,13 +494,15 @@ public struct JSCScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
 
   // MARK: - Global object
 
+  @_lifetime(borrow self)
   public func globalObjectValue() -> JSCValue {
     guard let ref = javaScriptCoreGlobalObjectValueHandle(core.contextRef) else {
       preconditionFailure("JSCScope.globalObjectValue could not get global object")
     }
-    return JSCValue(ref: ref, contextRef: core.contextRef)
+    return JSCValue(ref: ref, in: self)
   }
 
+  @_lifetime(borrow self)
   public func getGlobalProperty(forKey key: StaticString) -> JSCValue {
     guard let global = javaScriptCoreGlobalObjectValueHandle(core.contextRef) else {
       preconditionFailure("JSCScope.getGlobalProperty could not get global object")
@@ -522,6 +555,7 @@ public struct JSCScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
       ?? false
   }
 
+  @_lifetime(borrow self)
   public func makeFunction(
     named name: String,
     callback: @escaping JSFunctionCallback<JSCInstantContext>
@@ -536,7 +570,7 @@ public struct JSCScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
       preconditionFailure("makeFunctionValueHandle could not create function")
     }
     core.trackOnDefaultFrame(ref)
-    return JSCValue(ref: ref, contextRef: core.contextRef)
+    return JSCValue(ref: ref, in: self)
   }
 
   // MARK: - Persistent bindings
@@ -549,6 +583,7 @@ public struct JSCScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
   }
 
   @available(*, noasync)
+  @_lifetime(borrow self)
   public func resolve(_ handle: JSCPersistentHandle) -> JSCValue? {
     guard
       let bindings = javaScriptCorePersistentBindings(for: core.contextRef),
@@ -557,7 +592,7 @@ public struct JSCScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
       return nil
     }
     core.frame.track(ref)
-    return JSCValue(ref: ref, contextRef: core.contextRef)
+    return JSCValue(ref: ref, in: self)
   }
 
   // MARK: - Self-owning inputs
@@ -579,6 +614,7 @@ public struct JSCScope: SwiftJavaScript.JSScope, ~Copyable, ~Sendable {
 
   // MARK: - Scripts
 
+  @_lifetime(borrow self)
   public func evaluateScript(
     _ script: borrowing JSCPreparedScript,
     sourceURL: String?,

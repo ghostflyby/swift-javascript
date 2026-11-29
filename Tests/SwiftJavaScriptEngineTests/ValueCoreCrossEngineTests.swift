@@ -27,7 +27,7 @@ private func describe(_ number: Double) -> String {
   number.isNaN ? "nan" : String(number)
 }
 
-private func predicateRow<V: SwiftJavaScript.JSValue & ~Copyable>(
+private func predicateRow<V: SwiftJavaScript.JSValue & ~Copyable & ~Escapable>(
   _ value: borrowing V
 ) -> [Bool] {
   [
@@ -48,6 +48,7 @@ private func predicateRow<V: SwiftJavaScript.JSValue & ~Copyable>(
 
 /// Promote a window-created value into a view that the whole observation can
 /// read (`persist` moves its reference to the context default scope).
+@_lifetime(borrow scope)
 private func promoted<C: JSContext>(
   _ contextType: C.Type,
   _ value: borrowing C.Value,
@@ -57,6 +58,7 @@ private func promoted<C: JSContext>(
   return scope.persist(value)
 }
 
+@_lifetime(borrow scope)
 private func adoptObject<C: JSContext>(
   _ contextType: C.Type,
   in scope: borrowing C.InstantContext
@@ -70,6 +72,7 @@ private func adoptObject<C: JSContext>(
   }
 }
 
+@_lifetime(borrow scope)
 private func adoptEvaluated<C: JSContext>(
   _ contextType: C.Type,
   _ source: String,
@@ -152,7 +155,7 @@ private func observeValueCore<C: JSContext>(
   return observation
 }
 
-private func record<V: SwiftJavaScript.JSValue & ~Copyable>(
+private func record<V: SwiftJavaScript.JSValue & ~Copyable & ~Escapable>(
   _ value: borrowing V,
   into observation: inout ValueCoreObservation,
   conversions: Bool = true

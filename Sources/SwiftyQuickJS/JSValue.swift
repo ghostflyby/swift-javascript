@@ -64,6 +64,18 @@ public struct QJSValue: SwiftJavaScript.JSValue, ~Copyable, ~Escapable {
     self.contextRef = context.contextRef
   }
 
+  @_lifetime(borrow context)
+  package init(value: CQuickJSValue, context: borrowing QJSContext) {
+    self.value = value
+    self.contextRef = context.contextRef
+  }
+
+  @_lifetime(borrow context)
+  package init(value: CQuickJSValue, in context: borrowing QJSScope) {
+    self.value = value
+    self.contextRef = context.contextRef
+  }
+
   /// The context an engine operation must run under. Values created through a
   /// scope always carry one; only context-free immediates may lack it, and
   /// they never reach an operation that requires a context.

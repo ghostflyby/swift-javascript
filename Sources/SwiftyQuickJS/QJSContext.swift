@@ -227,12 +227,12 @@ public actor QJSContext: SwiftJavaScript.JSContext {
 
   @_lifetime(borrow self)
   package func adoptCreated(_ value: CQuickJSValue) -> QJSValue {
-    QJSValue(value: defaultScope.trackCreated(value), contextRef: contextRef)
+    QJSValue(value: defaultScope.trackCreated(value), context: self)
   }
 
   @_lifetime(borrow self)
   package func anchorBorrowed(_ value: CQuickJSValue) -> QJSValue {
-    QJSValue(value: defaultScope.claimAndTrack(value), contextRef: contextRef)
+    QJSValue(value: defaultScope.claimAndTrack(value), context: self)
   }
 
   // MARK: - Value factories
@@ -381,7 +381,7 @@ public actor QJSContext: SwiftJavaScript.JSContext {
     guard let global = quickJSGlobalObjectValue(contextRef) else {
       preconditionFailure("QJSContext.globalObjectValue could not get global object")
     }
-    return QJSValue(value: global, contextRef: contextRef)
+    return QJSValue(value: global, context: self)
   }
 
   /// Read a global property. A failed read is reported as `undefined`: the

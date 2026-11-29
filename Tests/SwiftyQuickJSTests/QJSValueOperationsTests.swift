@@ -26,20 +26,18 @@ private func makeContext() -> (OpaquePointer, OpaquePointer) {
   return (runtime, context)
 }
 
+@_lifetime(borrow scope)
 private func adoptObject(in scope: borrowing QJSInstantContext) -> QJSValue {
-  let context = scope.contextRef
-  guard let result = quickJSMakeObjectResult(in: context) else {
-    preconditionFailure("QuickJS could not create an object")
-  }
+  let result = scope.makeObject()
   switch consume result {
   case .value(let value):
-    return scope.adoptCreated(value)
-  case .exception(let value):
-    JS_FreeValue(context, value)
+    return value
+  case .exception:
     preconditionFailure("QuickJS object creation returned an exception")
   }
 }
 
+@_lifetime(borrow scope)
 private func adoptEvaluated(
   _ source: String,
   in scope: borrowing QJSInstantContext
@@ -58,6 +56,7 @@ private func adoptEvaluated(
   }
 }
 
+@_lifetime(borrow scope)
 private func adoptString(
   _ value: String,
   in scope: borrowing QJSInstantContext
@@ -79,12 +78,26 @@ private func describe(_ result: consuming JSResult<QJSValue>) -> String {
   }
 }
 
+@_lifetime(copy result)
 private func value(_ result: consuming JSResult<QJSValue>) -> QJSValue {
   switch consume result {
   case .value(let value):
     return value
   case .exception:
     preconditionFailure("expected a value result")
+  }
+}
+
+private func isBoxedObject<V: SwiftJavaScript.JSValue & ~Copyable & ~Escapable>(
+  _ value: borrowing V,
+  in scope: borrowing V.InstantContext
+) -> Bool {
+  let result = value.toObject(in: scope)
+  switch consume result {
+  case .value(let object):
+    return object.isObject()
+  case .exception:
+    return false
   }
 }
 
@@ -198,17 +211,24 @@ struct QJSValueOperationsTests {
       let text = adoptString("seven", in: scope)
 
       let function = adoptEvaluated("(function () { return 42; })", in: scope)
-      let callText = describe(function.call(arguments: [], in: scope))
+      let callText = describe(function.call(arguments: Span(), in: scope))
       #expect(callText == "42")
 
       let thisFunction = adoptEvaluated("(function () { return this.name; })", in: scope)
       let receiver = adoptObject(in: scope)
       _ = receiver.setProperty("name", to: text, attributes: .none, in: scope)
-      let thisText = describe(thisFunction.call(this: receiver, arguments: [], in: scope))
+      let thisText = describe(thisFunction.call(this: receiver, arguments: Span(), in: scope))
       #expect(thisText == "seven")
 
       let constructor = adoptEvaluated("(function () { this.value = 11; })", in: scope)
-      let instance = value(constructor.construct(arguments: [], in: scope))
+      let instance: QJSValue
+      let constructResult = constructor.construct(arguments: Span(), in: scope)
+      switch consume constructResult {
+      case .value(let constructed):
+        instance = constructed
+      case .exception:
+        preconditionFailure("expected a value result")
+      }
       let instanceValue = describe(instance.getProperty("value", in: scope))
       #expect(instanceValue == "11")
 
@@ -216,10 +236,20 @@ struct QJSValueOperationsTests {
         "({ value: 21, double: function () { return this.value * 2; }, plus: function (n) { return this.value + n; } })",
         in: scope
       )
-      let methodText = describe(methodObject.invokeMethod("double", arguments: [], in: scope))
+      let methodText = describe(methodObject.invokeMethod("double", arguments: Span(), in: scope))
       let argument = scope.adoptCreated(quickJSMakeNumber(21, in: context)!)
+      let callArguments = UnsafeMutablePointer<QJSCallArgument>.allocate(capacity: 1)
+      callArguments.initialize(to: argument.asCallArgument())
+      defer {
+        callArguments.deinitialize(count: 1)
+        callArguments.deallocate()
+      }
       let withArgumentText = describe(
-        methodObject.invokeMethod("plus", arguments: [argument.asCallArgument()], in: scope)
+        methodObject.invokeMethod(
+          "plus",
+          arguments: Span(_unsafeStart: callArguments, count: 1),
+          in: scope
+        )
       )
       #expect(methodText == "42")
       #expect(withArgumentText == "42")
@@ -250,8 +280,7 @@ struct QJSValueOperationsTests {
       #expect(!arrayIsTypedArray)
 
       let number = scope.adoptCreated(quickJSMakeNumber(7, in: context)!)
-      let boxed = value(number.toObject(in: scope))
-      let boxedIsObject = boxed.isObject()
+      let boxedIsObject = isBoxedObject(number, in: scope)
       #expect(boxedIsObject)
 
       let numberText = adoptString("7", in: scope)
@@ -268,7 +297,7 @@ struct QJSValueOperationsTests {
         contextRef: context
       )
       let callbackThisText = describe(
-        thisFunction.call(this: receiverShell, arguments: [], in: scope)
+        thisFunction.call(this: receiverShell, arguments: Span(), in: scope)
       )
       #expect(callbackThisText == "seven")
 

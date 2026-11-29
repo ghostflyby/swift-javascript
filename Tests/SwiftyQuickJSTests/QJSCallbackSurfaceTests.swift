@@ -109,7 +109,8 @@ struct QJSCallbackSurfaceTests {
     do {
       let scope = QJSInstantContext(contextRef: context)
       let number = scope.adoptCreated(quickJSMakeNumber(3, in: context)!)
-      let arguments = QJSCallbackArguments(count: 1) { _ in number.value }
+      let numberValue = number.value
+      let arguments = QJSCallbackArguments(count: 1) { _ in numberValue }
 
       do {
         let _: String = try arguments.withThrowingValue(at: 0, in: scope) {

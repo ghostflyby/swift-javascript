@@ -57,7 +57,7 @@ private enum ArrayBufferAndTypedArrayBehavior: ScriptEngineAssertion {
       let typedArrayLength = typedArray.length
       let typedArrayByteOffset = typedArray.byteOffset
       let typedArrayByteLength = typedArray.byteLength
-      let typedArrayBufferByteLength = typedArray.buffer.byteLength
+      let typedArrayBufferByteLength = typedArray.buffer().byteLength
 
       #expect(bufferByteLength == 6)
       #expect(typedArrayKind == .uint8Array)
@@ -204,7 +204,7 @@ private enum TypedArrayCreatesStorageAndExposesBytes: ScriptEngineAssertion {
       #expect(typedArray.length == 4)
       #expect(typedArray.byteOffset == 0)
       #expect(typedArray.byteLength == 8)
-      #expect(typedArray.buffer.byteLength == 8)
+      #expect(typedArray.buffer().byteLength == 8)
 
       switch consume result {
       case .value(let value):
@@ -242,7 +242,7 @@ private enum TypedArrayCanWrapArrayBufferSliceAndExistingJSValue: ScriptEngineAs
       #expect(typedArray.byteOffset == 2)
       #expect(typedArray.length == 3)
       #expect(typedArray.byteLength == 3)
-      #expect(typedArray.buffer.byteLength == 6)
+      #expect(typedArray.buffer().byteLength == 6)
       #expect(copiedBytes == [30, 40, 50])
 
       switch consume evaluated {

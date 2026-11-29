@@ -415,17 +415,23 @@ private func makePersistentObject<C: JSInstantContext & ~Copyable>(
 
 // MARK: - Result readers
 
-private func numberValue<V: JSValue & ~Copyable>(_ result: consuming JSResult<V>) -> Double? {
+private func numberValue<V: JSValue & ~Copyable & ~Escapable>(_ result: consuming JSResult<V>)
+  -> Double?
+{
   guard let value = valueOrNil(result) else { return nil }
   return value.toNumber()
 }
 
-private func booleanValue<V: JSValue & ~Copyable>(_ result: consuming JSResult<V>) -> Bool? {
+private func booleanValue<V: JSValue & ~Copyable & ~Escapable>(_ result: consuming JSResult<V>)
+  -> Bool?
+{
   guard let value = valueOrNil(result) else { return nil }
   return value.toBoolean()
 }
 
-private func stringValue<V: JSValue & ~Copyable>(_ result: consuming JSResult<V>) -> String? {
+private func stringValue<V: JSValue & ~Copyable & ~Escapable>(_ result: consuming JSResult<V>)
+  -> String?
+{
   guard let value = valueOrNil(result) else { return nil }
   return value.toString()
 }
@@ -442,7 +448,8 @@ private func expectTrue(
 
 /// Take the value arm of a non-copyable `JSResult` without touching the
 /// exception payload.
-private func valueOrNil<V: ~Copyable>(_ result: consuming JSResult<V>) -> V? {
+@_lifetime(copy result)
+private func valueOrNil<V: ~Copyable & ~Escapable>(_ result: consuming JSResult<V>) -> V? {
   switch consume result {
   case .value(let value):
     return value

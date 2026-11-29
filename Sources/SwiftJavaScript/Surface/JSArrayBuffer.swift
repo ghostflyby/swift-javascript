@@ -6,7 +6,7 @@
 /// operations return the engine's `Value` view. The engine implements the byte
 /// access directly: only its own value type can turn the buffer into the
 /// engine's byte pointer.
-public protocol JSArrayBuffer: ~Copyable, ~Escapable {
+public protocol JSArrayBuffer: ~Copyable {
   /// The context this buffer belongs to.
   associatedtype Context: JSContext
   /// The value view `withValue` borrows.
@@ -24,21 +24,17 @@ public protocol JSArrayBuffer: ~Copyable, ~Escapable {
 
   /// Create a zero-filled buffer of `byteLength` bytes on the calling window's
   /// arena.
-  @_lifetime(borrow context)
   init(byteLength: Int, in context: borrowing InstantContext)
 
   /// Create a buffer that copies the given bytes.
-  @_lifetime(borrow context)
   init(copying bytes: [UInt8], in context: borrowing InstantContext)
 
   /// Create a buffer that copies the given bytes.
-  @_lifetime(borrow context)
   init(copying bytes: UnsafeRawBufferPointer, in context: borrowing InstantContext)
 
   /// Wrap an existing value that the engine classifies as an ArrayBuffer. The
   /// wrapped reference is anchored on the calling window's arena (`nil` when
   /// `value` is not an ArrayBuffer).
-  @_lifetime(borrow context)
   init?(value: borrowing Value, in context: borrowing InstantContext)
 
   // MARK: - Bytes
@@ -61,7 +57,7 @@ public protocol JSArrayBuffer: ~Copyable, ~Escapable {
 // own byte pointer); core keeps the engine-independent arithmetic the engines
 // share.
 
-extension JSArrayBuffer where Self: ~Copyable & ~Escapable {
+extension JSArrayBuffer where Self: ~Copyable {
   /// The number of `kind` elements that fit from `byteOffset` to the end of
   /// this buffer. Shared so both engines derive the same open-ended
   /// typed-array slice.
