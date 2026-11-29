@@ -24,14 +24,18 @@ public struct QJSArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable {
   public typealias Value = QJSValue
   public typealias InstantContext = QJSInstantContext
 
-  package let value: QJSValue
+  package let rawValue: CQuickJSValue
+  package let contextRef: OpaquePointer
 
-  package init(value: consuming QJSValue) {
-    self.value = value
+  package init(rawValue: CQuickJSValue, contextRef: OpaquePointer) {
+    self.rawValue = rawValue
+    self.contextRef = contextRef
   }
 
-  public borrowing func withValue<R: ~Copyable>(_ body: (borrowing QJSValue) -> R) -> R {
-    body(value)
+  public borrowing func withValue<R: ~Copyable>(
+    _ body: (borrowing QJSValue) -> R
+  ) -> R {
+    body(QJSValue(value: rawValue, contextRef: contextRef))
   }
 
   // MARK: - Construction
@@ -48,7 +52,7 @@ public struct QJSArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable {
     else {
       preconditionFailure("Failed to create ArrayBuffer")
     }
-    self.init(value: value)
+    self.init(rawValue: value.value, contextRef: context.contextRef)
   }
 
   public init(copying bytes: [UInt8], in context: borrowing QJSInstantContext) {
@@ -61,7 +65,7 @@ public struct QJSArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable {
     else {
       preconditionFailure("Failed to create ArrayBuffer from bytes")
     }
-    self.init(value: value)
+    self.init(rawValue: value.value, contextRef: context.contextRef)
   }
 
   public init(
@@ -77,7 +81,7 @@ public struct QJSArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable {
     else {
       preconditionFailure("Failed to create ArrayBuffer from bytes")
     }
-    self.init(value: value)
+    self.init(rawValue: value.value, contextRef: context.contextRef)
   }
 
   public init?(
@@ -87,7 +91,8 @@ public struct QJSArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable {
     guard value.isArrayBuffer(in: context) else {
       return nil
     }
-    self.init(value: context.anchorBorrowed(value.value))
+    let anchored = context.anchorBorrowed(value.value)
+    self.init(rawValue: anchored.value, contextRef: context.contextRef)
   }
 
   // MARK: - Bytes
@@ -95,8 +100,8 @@ public struct QJSArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable {
   public var byteLength: Int {
     guard
       let length = quickJSArrayBufferByteLength(
-        value.value,
-        in: value.requiredContextRef
+        rawValue,
+        in: contextRef
       )
     else {
       preconditionFailure("Failed to read ArrayBuffer byteLength")
@@ -112,7 +117,7 @@ public struct QJSArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable {
     _ body: (UnsafeRawBufferPointer) -> R
   ) -> R {
     let byteLength = self.byteLength
-    let access = quickJSArrayBufferBytesPtr(value.value, in: value.requiredContextRef)
+    let access = quickJSArrayBufferBytesPtr(rawValue, in: contextRef)
     guard !access.hadException else {
       preconditionFailure("Failed to access ArrayBuffer bytes")
     }
@@ -123,7 +128,7 @@ public struct QJSArrayBuffer: SwiftJavaScript.JSArrayBuffer, ~Copyable {
     _ body: (UnsafeMutableRawBufferPointer) -> R
   ) -> R {
     let byteLength = self.byteLength
-    let access = quickJSArrayBufferBytesPtr(value.value, in: value.requiredContextRef)
+    let access = quickJSArrayBufferBytesPtr(rawValue, in: contextRef)
     guard !access.hadException else {
       preconditionFailure("Failed to access mutable ArrayBuffer bytes")
     }
@@ -138,14 +143,18 @@ public struct QJSTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable {
   public typealias InstantContext = QJSInstantContext
   public typealias Buffer = QJSArrayBuffer
 
-  package let value: QJSValue
+  package let rawValue: CQuickJSValue
+  package let contextRef: OpaquePointer
 
-  package init(value: consuming QJSValue) {
-    self.value = value
+  package init(rawValue: CQuickJSValue, contextRef: OpaquePointer) {
+    self.rawValue = rawValue
+    self.contextRef = contextRef
   }
 
-  public borrowing func withValue<R: ~Copyable>(_ body: (borrowing QJSValue) -> R) -> R {
-    body(value)
+  public borrowing func withValue<R: ~Copyable>(
+    _ body: (borrowing QJSValue) -> R
+  ) -> R {
+    body(QJSValue(value: rawValue, contextRef: contextRef))
   }
 
   // MARK: - Construction
@@ -162,7 +171,8 @@ public struct QJSTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable {
     else {
       preconditionFailure("Failed to create TypedArray")
     }
-    self.init(value: context.adoptCreated(created))
+    let tracked = context.adoptCreated(created)
+    self.init(rawValue: tracked.value, contextRef: context.contextRef)
   }
 
   public init(
@@ -177,7 +187,7 @@ public struct QJSTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable {
       precondition(length >= 0, "TypedArray length must be non-negative")
     }
 
-    let bufferValue = buffer.value.value
+    let bufferValue = buffer.rawValue
     let created: CQuickJSValue?
     if let length {
       created = quickJSMakeTypedArray(
@@ -206,7 +216,8 @@ public struct QJSTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable {
     guard let created else {
       preconditionFailure("Failed to create TypedArray from ArrayBuffer")
     }
-    self.init(value: context.adoptCreated(created))
+    let tracked = context.adoptCreated(created)
+    self.init(rawValue: tracked.value, contextRef: context.contextRef)
   }
 
   public init?(
@@ -216,14 +227,15 @@ public struct QJSTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable {
     guard value.isTypedArray(in: context) else {
       return nil
     }
-    self.init(value: context.anchorBorrowed(value.value))
+    let anchored = context.anchorBorrowed(value.value)
+    self.init(rawValue: anchored.value, contextRef: context.contextRef)
   }
 
   // MARK: - Shape
 
   public var kind: JSTypedArrayKind {
     guard
-      let kind = quickJSTypedArrayKind(value.value, in: value.requiredContextRef)
+      let kind = quickJSTypedArrayKind(rawValue, in: contextRef)
     else {
       preconditionFailure("Wrapped value is not a TypedArray")
     }
@@ -232,7 +244,7 @@ public struct QJSTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable {
 
   public var length: Int {
     guard
-      let length = quickJSTypedArrayLength(value.value, in: value.requiredContextRef)
+      let length = quickJSTypedArrayLength(rawValue, in: contextRef)
     else {
       preconditionFailure("Failed to read TypedArray length")
     }
@@ -242,8 +254,8 @@ public struct QJSTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable {
   public var byteLength: Int {
     guard
       let byteLength = quickJSTypedArrayByteLength(
-        value.value,
-        in: value.requiredContextRef
+        rawValue,
+        in: contextRef
       )
     else {
       preconditionFailure("Failed to read TypedArray byteLength")
@@ -254,8 +266,8 @@ public struct QJSTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable {
   public var byteOffset: Int {
     guard
       let byteOffset = quickJSTypedArrayByteOffset(
-        value.value,
-        in: value.requiredContextRef
+        rawValue,
+        in: contextRef
       )
     else {
       preconditionFailure("Failed to read TypedArray byteOffset")
@@ -265,10 +277,10 @@ public struct QJSTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable {
 
   /// QuickJS returns a new reference to the backing buffer, so the wrapper
   /// adopts it into the context default scope exactly once.
-  public var buffer: QJSArrayBuffer {
-    let contextRef = value.requiredContextRef
+  public func buffer() -> QJSArrayBuffer {
+    let contextRef = contextRef
     guard
-      let bufferValue = quickJSTypedArrayBuffer(value.value, in: contextRef)
+      let bufferValue = quickJSTypedArrayBuffer(rawValue, in: contextRef)
     else {
       preconditionFailure("Failed to read TypedArray buffer")
     }
@@ -276,8 +288,7 @@ public struct QJSTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable {
       preconditionFailure("TypedArray buffer requires an open context default scope")
     }
     target.track(bufferValue)
-    return QJSArrayBuffer(
-      value: QJSValue(value: bufferValue, contextRef: contextRef))
+    return QJSArrayBuffer(rawValue: bufferValue, contextRef: contextRef)
   }
 
   // MARK: - Bytes
@@ -290,7 +301,7 @@ public struct QJSTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable {
     _ body: (UnsafeRawBufferPointer) -> R
   ) -> R {
     let byteLength = self.byteLength
-    let access = quickJSTypedArrayBytesPtr(value.value, in: value.requiredContextRef)
+    let access = quickJSTypedArrayBytesPtr(rawValue, in: contextRef)
     guard !access.hadException else {
       preconditionFailure("Failed to access TypedArray bytes")
     }
@@ -304,7 +315,7 @@ public struct QJSTypedArray: SwiftJavaScript.JSTypedArray, ~Copyable {
     _ body: (UnsafeMutableRawBufferPointer) -> R
   ) -> R {
     let byteLength = self.byteLength
-    let access = quickJSTypedArrayBytesPtr(value.value, in: value.requiredContextRef)
+    let access = quickJSTypedArrayBytesPtr(rawValue, in: contextRef)
     guard !access.hadException else {
       preconditionFailure("Failed to access mutable TypedArray bytes")
     }
@@ -334,6 +345,7 @@ final class QuickJSArrayBufferDeallocatorBox: @unchecked Sendable {
 }
 
 extension QJSInstantContext: JSArrayBufferHostScope {
+  @_lifetime(borrow self)
   package func adoptArrayBufferBytesNoCopy(
     bytes: UnsafeMutableRawPointer?,
     byteLength: Int,

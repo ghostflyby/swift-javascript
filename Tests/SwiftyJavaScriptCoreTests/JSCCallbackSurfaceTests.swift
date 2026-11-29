@@ -104,7 +104,8 @@ struct JSCCallbackSurfaceTests {
     do {
       let scope = JSCInstantContext(contextRef: context)
       let number = scope.adoptCreatedHandle(javaScriptCoreMakeNumberValueHandle(3, context)!)
-      let arguments = JSCCallbackArguments(count: 1) { _ in number.ref }
+      let numberRef = number.ref
+      let arguments = JSCCallbackArguments(count: 1) { _ in numberRef }
 
       do {
         let _: String = try arguments.withThrowingValue(at: 0, in: scope) {

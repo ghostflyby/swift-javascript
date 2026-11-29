@@ -10,7 +10,7 @@ public protocol JSArrayBuffer: ~Copyable {
   /// The context this buffer belongs to.
   associatedtype Context: JSContext
   /// The value view `withValue` borrows.
-  associatedtype Value: JSValue & ~Copyable
+  associatedtype Value: JSValue & ~Copyable & ~Escapable
   where Value == Context.Value
   /// The scope buffers of this engine are created in.
   associatedtype InstantContext: JSInstantContext & ~Copyable

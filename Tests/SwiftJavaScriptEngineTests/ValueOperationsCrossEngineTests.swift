@@ -50,6 +50,7 @@ private struct ValueOperationsObservation: Equatable {
 
 /// Promote a window-created value into a view that the whole observation can
 /// read (`persist` moves its reference to the context default scope).
+@_lifetime(borrow scope)
 private func promoted<C: JSContext>(
   _ contextType: C.Type,
   _ value: borrowing C.Value,
@@ -59,6 +60,7 @@ private func promoted<C: JSContext>(
   return scope.persist(value)
 }
 
+@_lifetime(borrow scope)
 private func adoptEvaluated<C: JSContext>(
   _ contextType: C.Type,
   _ source: String,
@@ -73,6 +75,7 @@ private func adoptEvaluated<C: JSContext>(
   }
 }
 
+@_lifetime(borrow scope)
 private func adoptObject<C: JSContext>(
   _ contextType: C.Type,
   in scope: borrowing C.InstantContext
@@ -88,7 +91,7 @@ private func adoptObject<C: JSContext>(
 
 /// Collapse a noncopyable result into a Copyable description before any
 /// assertion reads it (`#expect` captures its subject).
-private func describe<V: SwiftJavaScript.JSValue & ~Copyable>(
+private func describe<V: SwiftJavaScript.JSValue & ~Copyable & ~Escapable>(
   _ result: consuming JSResult<V>
 ) -> String {
   switch consume result {
@@ -141,7 +144,7 @@ private func observeValueOperations<C: JSContext>(
   observation.hiddenEnumerates = !hidden.propertyNames(in: scope).isEmpty
 
   let function: C.Value = adoptEvaluated(contextType, "(function () { return 42; })", in: scope)
-  observation.callText = describe(function.call(arguments: [], in: scope))
+  observation.callText = describe(function.call(arguments: Span(), in: scope))
 
   let thisFunction: C.Value = adoptEvaluated(
     contextType,
@@ -151,7 +154,7 @@ private func observeValueOperations<C: JSContext>(
   let receiver: C.Value = adoptObject(contextType, in: scope)
   _ = receiver.setProperty("name", to: text, attributes: .none, in: scope)
   observation.callWithThisText = describe(
-    thisFunction.call(this: receiver, arguments: [], in: scope)
+    thisFunction.call(this: receiver, arguments: Span(), in: scope)
   )
 
   let constructor: C.Value = adoptEvaluated(
@@ -160,7 +163,7 @@ private func observeValueOperations<C: JSContext>(
     in: scope
   )
   let instance: C.Value
-  switch constructor.construct(arguments: [], in: scope) {
+  switch constructor.construct(arguments: Span(), in: scope) {
   case .value(let value):
     instance = value
   case .exception:
@@ -173,11 +176,20 @@ private func observeValueOperations<C: JSContext>(
     "({ value: 21, double: function () { return this.value * 2; }, plus: function (n) { return this.value + n; } })",
     in: scope
   )
-  observation.methodText = describe(methodObject.invokeMethod("double", arguments: [], in: scope))
-  let argument: C.Value = promoted(contextType, scope.makeNumber(21), in: scope)
-  observation.methodWithArgumentText = describe(
-    methodObject.invokeMethod("plus", arguments: [argument.asCallArgument()], in: scope)
+  observation.methodText = describe(
+    methodObject.invokeMethod("double", arguments: Span(), in: scope)
   )
+  let argument: C.Value = promoted(contextType, scope.makeNumber(21), in: scope)
+  let callArguments = [argument.asCallArgument()]
+  observation.methodWithArgumentText = callArguments.withUnsafeBufferPointer { buffer in
+    describe(
+      methodObject.invokeMethod(
+        "plus",
+        arguments: Span(_unsafeStart: buffer.baseAddress!, count: buffer.count),
+        in: scope
+      )
+    )
+  }
 
   let array: C.Value = adoptEvaluated(contextType, "[1, 2, 3]", in: scope)
   observation.isArray = array.isArray(in: scope)

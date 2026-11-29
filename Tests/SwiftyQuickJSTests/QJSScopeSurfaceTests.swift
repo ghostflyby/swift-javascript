@@ -278,7 +278,7 @@ struct QJSScopeSurfaceTests {
     let made = scope.makeFunction(named: "five") { callbackContext, _, _ in
       callbackContext.return(callbackContext.makeNumber(5))
     }
-    let callResult = made.call(arguments: [], in: scope)
+    let callResult = made.call(arguments: Span(), in: scope)
     switch consume callResult {
     case .value(let value):
       let number = value.toNumber()

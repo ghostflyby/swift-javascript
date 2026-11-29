@@ -152,7 +152,7 @@ private enum SurfaceInputsSurviveTheCreatingWindow: ScriptEngineAssertion {
   }
 }
 
-extension JSValue where Self: ~Copyable {
+extension JSValue where Self: ~Copyable & ~Escapable {
   fileprivate func propertyString(
     _ key: borrowing Context.PropertyStringKey,
     in context: borrowing InstantContext

@@ -8,7 +8,7 @@
 public protocol JSTypedArray: ~Copyable {
   /// The context this typed array belongs to.
   associatedtype Context: JSContext
-  associatedtype Value: JSValue & ~Copyable
+  associatedtype Value: JSValue & ~Copyable & ~Escapable
   where Value == Context.Value
   associatedtype InstantContext: JSInstantContext & ~Copyable
   where InstantContext == Context.InstantContext
@@ -52,7 +52,7 @@ public protocol JSTypedArray: ~Copyable {
 
   /// The buffer this array views. The engine adopts the engine-returned buffer
   /// reference into the context default scope once.
-  var buffer: Buffer { get }
+  func buffer() -> Buffer
 
   // MARK: - Bytes
 

@@ -39,6 +39,7 @@ func javaScriptCoreObjectRef(
   return .object(objectRef)
 }
 
+@_lifetime(borrow context)
 func javaScriptCoreResult(
   value resultRef: JSValueRef?,
   exception exceptionRef: JSValueRef?,
@@ -101,6 +102,38 @@ func withJavaScriptCoreString<R>(_ string: StaticString, _ body: (JSStringRef) -
     } else {
       JSStringCreateWithCFString(String(describing: string) as CFString)!
     }
+  defer { JSStringRelease(stringHandle) }
+  return body(stringHandle)
+}
+
+@_lifetime(borrow context)
+func withJavaScriptCoreString<R: ~Copyable & ~Escapable>(
+  _ string: StaticString,
+  in context: JSGlobalContextRef,
+  _ body: (JSStringRef) -> R
+) -> R {
+  let stringHandle =
+    if string.hasPointerRepresentation {
+      JSStringCreateWithUTF8CString(
+        UnsafeRawPointer(string.utf8Start).assumingMemoryBound(to: CChar.self)
+      )!
+    } else {
+      JSStringCreateWithCFString(String(describing: string) as CFString)!
+    }
+  defer { JSStringRelease(stringHandle) }
+  return body(stringHandle)
+}
+
+@_lifetime(borrow context)
+func withOptionalJavaScriptCoreString<R: ~Copyable & ~Escapable>(
+  _ string: String?,
+  in context: JSGlobalContextRef,
+  _ body: (JSStringRef?) -> R
+) -> R {
+  guard let string else {
+    return body(nil)
+  }
+  let stringHandle = JSStringCreateWithCFString(string as CFString)!
   defer { JSStringRelease(stringHandle) }
   return body(stringHandle)
 }

@@ -89,13 +89,14 @@ package func javaScriptCoreMakePreparedScriptHandle(
   return scriptRef
 }
 
+@_lifetime(borrow context)
 package func javaScriptCoreEvaluatePreparedScriptResultHandle(
   _ script: JSStringRef,
   _ context: JSGlobalContextRef,
   sourceURL: String? = nil,
   startingLineNumber: Int32 = 1
 ) -> JSResult<JSValueRef>? {
-  withOptionalJavaScriptCoreString(sourceURL) { sourceURLRef in
+  withOptionalJavaScriptCoreString(sourceURL, in: context) { sourceURLRef in
     var exception: JSValueRef?
     let resultRef = JSEvaluateScript(
       context,

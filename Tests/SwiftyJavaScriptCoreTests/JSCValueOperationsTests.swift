@@ -19,44 +19,32 @@ private func makeContext() -> (JSContextGroupRef, JSGlobalContextRef) {
   return (runtime, context)
 }
 
+@_lifetime(borrow scope)
 private func adoptObject(in scope: borrowing JSCInstantContext) -> JSCValue {
-  let context = scope.contextRef
-  guard let result = javaScriptCoreMakeObjectResultHandle(context) else {
-    preconditionFailure("JavaScriptCore could not create an object")
-  }
+  let result = scope.makeObject()
   switch consume result {
-  case .value(let handle):
-    return scope.adoptCreatedHandle(handle)
-  case .exception(let handle):
-
+  case .value(let object):
+    return object
+  case .exception:
     preconditionFailure("JavaScriptCore object creation returned an exception")
   }
 }
 
+@_lifetime(borrow scope)
 private func adoptEvaluated(
   _ source: String,
   in scope: borrowing JSCInstantContext
 ) -> JSCValue {
-  let context = scope.contextRef
-  guard let script = javaScriptCoreMakePreparedScriptHandle(source, in: context),
-    let result = javaScriptCoreEvaluatePreparedScriptResultHandle(
-      script,
-      context,
-      sourceURL: nil,
-      startingLineNumber: 1
-    )
-  else {
-    preconditionFailure("JavaScriptCore could not evaluate \(source)")
-  }
+  let result = scope.evaluateScript(source)
   switch consume result {
-  case .value(let handle):
-    return scope.adoptCreatedHandle(handle)
-  case .exception(let handle):
-
+  case .value(let value):
+    return value
+  case .exception:
     preconditionFailure("JavaScriptCore evaluation of \(source) threw")
   }
 }
 
+@_lifetime(borrow scope)
 private func adoptString(
   _ value: String,
   in scope: borrowing JSCInstantContext
@@ -78,6 +66,7 @@ private func describe(_ result: consuming JSResult<JSCValue>) -> String {
   }
 }
 
+@_lifetime(copy result)
 private func value(_ result: consuming JSResult<JSCValue>) -> JSCValue {
   switch consume result {
   case .value(let value):
@@ -193,17 +182,17 @@ struct JSCValueOperationsTests {
       let text = adoptString("seven", in: scope)
 
       let function = adoptEvaluated("(function () { return 42; })", in: scope)
-      let callText = describe(function.call(arguments: [], in: scope))
+      let callText = describe(function.call(arguments: Span(), in: scope))
       #expect(callText == "42")
 
       let thisFunction = adoptEvaluated("(function () { return this.name; })", in: scope)
       let receiver = adoptObject(in: scope)
       _ = receiver.setProperty("name", to: text, attributes: .none, in: scope)
-      let thisText = describe(thisFunction.call(this: receiver, arguments: [], in: scope))
+      let thisText = describe(thisFunction.call(this: receiver, arguments: Span(), in: scope))
       #expect(thisText == "seven")
 
       let constructor = adoptEvaluated("(function () { this.value = 11; })", in: scope)
-      let instance = value(constructor.construct(arguments: [], in: scope))
+      let instance = value(constructor.construct(arguments: Span(), in: scope))
       let instanceValue = describe(instance.getProperty("value", in: scope))
       #expect(instanceValue == "11")
 
@@ -211,11 +200,18 @@ struct JSCValueOperationsTests {
         "({ value: 21, double: function () { return this.value * 2; }, plus: function (n) { return this.value + n; } })",
         in: scope
       )
-      let methodText = describe(methodObject.invokeMethod("double", arguments: [], in: scope))
+      let methodText = describe(methodObject.invokeMethod("double", arguments: Span(), in: scope))
       let argument = scope.adoptCreatedHandle(javaScriptCoreMakeNumberValueHandle(21, context)!)
-      let withArgumentText = describe(
-        methodObject.invokeMethod("plus", arguments: [argument.asCallArgument()], in: scope)
-      )
+      let callArguments = [argument.asCallArgument()]
+      let withArgumentText = callArguments.withUnsafeBufferPointer { buffer in
+        describe(
+          methodObject.invokeMethod(
+            "plus",
+            arguments: Span(_unsafeStart: buffer.baseAddress!, count: buffer.count),
+            in: scope
+          )
+        )
+      }
       #expect(methodText == "42")
       #expect(withArgumentText == "42")
 
@@ -263,7 +259,7 @@ struct JSCValueOperationsTests {
         contextRef: context
       )
       let callbackThisText = describe(
-        thisFunction.call(this: receiverShell, arguments: [], in: scope)
+        thisFunction.call(this: receiverShell, arguments: Span(), in: scope)
       )
       #expect(callbackThisText == "seven")
 

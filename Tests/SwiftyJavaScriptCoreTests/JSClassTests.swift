@@ -67,22 +67,22 @@ private final class JSCExportedNode: JSClassValueConvertible, @unchecked Sendabl
     definition.className = "JSCExportedNode"
     definition.hasProperty = { _, _, property in property == "name" }
     definition.getProperty = { context, this, property in
-      guard let instance = try? Self.tryDecode(this, in: context) else {
-        return .exception(JSCValue(string: "failed to decode JSCExportedNode", in: context))
+      guard let instance = try? Self.tryDecode(context.value(from: this), in: context) else {
+        return context.throw(JSCValue(string: "failed to decode JSCExportedNode", in: context))
       }
       switch property {
       case "name":
-        return .value(JSCValue(string: instance.name, in: context))
+        return context.return(JSCValue(string: instance.name, in: context))
       default:
-        return .value(JSCValue(undefinedIn: context))
+        return context.returnUndefined()
       }
     }
     definition.setProperty = { context, this, property, value in
-      guard let instance = try? Self.tryDecode(this, in: context) else {
-        return JSCValue(string: "failed to decode JSCExportedNode", in: context)
+      guard let instance = try? Self.tryDecode(context.value(from: this), in: context) else {
+        return context.throw(JSCValue(string: "failed to decode JSCExportedNode", in: context))
       }
       if property == "name" {
-        instance.name = value.toString()
+        instance.name = context.value(from: value).toString()
       }
       return nil
     }
@@ -95,10 +95,10 @@ private final class JSCExportedNode: JSClassValueConvertible, @unchecked Sendabl
     name: "value",
     attributes: .readOnly,
     getProperty: { context, _ in
-      .value(JSCValue(number: 1, in: context))
+      context.return(JSCValue(number: 1, in: context))
     },
-    setProperty: { context, _, _ in
-      .value(JSCValue(undefinedIn: context))
+    setProperty: { _, _, _ in
+      nil
     }
   )
 
@@ -106,7 +106,7 @@ private final class JSCExportedNode: JSClassValueConvertible, @unchecked Sendabl
     name: "fn",
     attributes: .dontEnum,
     callAsFunction: { context, _, _ in
-      .value(JSCValue(undefinedIn: context))
+      context.returnUndefined()
     }
   )
 
@@ -147,20 +147,20 @@ private final class JSCExportedNode: JSClassValueConvertible, @unchecked Sendabl
   definition.finalize = { _ in }
   definition.hasProperty = { _, _, name in name == "x" }
   definition.getProperty = { context, _, _ in
-    .value(JSCValue(undefinedIn: context))
+    context.returnUndefined()
   }
   definition.setProperty = { _, _, _, _ in nil }
   definition.deleteProperty = { _, _, _ in true }
   definition.getPropertyNames = { _, _, _ in }
   definition.callAsFunction = { context, _, _, _ in
-    JSCValue(undefinedIn: context)
+    context.returnUndefined()
   }
   definition.callAsConstructor = { context, _, _, _ in
-    JSCValue(undefinedIn: context)
+    context.returnUndefined()
   }
   definition.hasInstance = { _, _, _ in false }
   definition.convertToType = { context, _, _, _ in
-    JSCValue(undefinedIn: context)
+    context.returnUndefined()
   }
 
   #expect(definition.initialize != nil)
@@ -195,10 +195,10 @@ private final class JSCExportedNode: JSClassValueConvertible, @unchecked Sendabl
       name: "version",
       attributes: .readOnly,
       getProperty: { context, _ in
-        .value(JSCValue(number: 1, in: context))
+        context.return(JSCValue(number: 1, in: context))
       },
-      setProperty: { context, _, _ in
-        .value(JSCValue(undefinedIn: context))
+      setProperty: { _, _, _ in
+        nil
       }
     )
   ]
@@ -207,7 +207,7 @@ private final class JSCExportedNode: JSClassValueConvertible, @unchecked Sendabl
       name: "ping",
       attributes: .dontEnum,
       callAsFunction: { context, _, _ in
-        .value(JSCValue(string: "pong", in: context))
+        context.return(JSCValue(string: "pong", in: context))
       }
     )
   ]
@@ -215,20 +215,20 @@ private final class JSCExportedNode: JSClassValueConvertible, @unchecked Sendabl
   definition.finalize = { _ in }
   definition.hasProperty = { _, _, name in name == "version" }
   definition.getProperty = { context, _, _ in
-    .value(JSCValue(number: 42, in: context))
+    context.return(JSCValue(number: 42, in: context))
   }
   definition.setProperty = { _, _, _, _ in nil }
   definition.deleteProperty = { _, _, _ in true }
   definition.getPropertyNames = { _, _, _ in }
   definition.callAsFunction = { context, _, _, _ in
-    JSCValue(undefinedIn: context)
+    context.returnUndefined()
   }
   definition.callAsConstructor = { context, _, _, _ in
-    JSCValue(undefinedIn: context)
+    context.returnUndefined()
   }
   definition.hasInstance = { _, _, _ in false }
   definition.convertToType = { context, _, _, _ in
-    JSCValue(undefinedIn: context)
+    context.returnUndefined()
   }
 
   let cls = JSCClass(defination: definition)
@@ -273,10 +273,10 @@ private final class JSCExportedNode: JSClassValueConvertible, @unchecked Sendabl
       name: "version",
       attributes: [.readOnly, .dontDelete],
       getProperty: { context, _ in
-        .value(JSCValue(number: 1, in: context))
+        context.return(JSCValue(number: 1, in: context))
       },
-      setProperty: { context, _, _ in
-        .value(JSCValue(undefinedIn: context))
+      setProperty: { _, _, _ in
+        nil
       }
     )
   ]
@@ -285,27 +285,27 @@ private final class JSCExportedNode: JSClassValueConvertible, @unchecked Sendabl
       name: "ping",
       attributes: .dontEnum,
       callAsFunction: { context, _, _ in
-        .value(JSCValue(string: "pong", in: context))
+        context.return(JSCValue(string: "pong", in: context))
       }
     )
   ]
   definition.initialize = { _, _ in }
   definition.hasProperty = { _, _, name in name == "version" }
   definition.getProperty = { context, _, _ in
-    .value(JSCValue(number: 1, in: context))
+    context.return(JSCValue(number: 1, in: context))
   }
   definition.setProperty = { _, _, _, _ in nil }
   definition.deleteProperty = { _, _, _ in true }
   definition.getPropertyNames = { _, _, _ in }
   definition.callAsFunction = { context, _, _, _ in
-    JSCValue(undefinedIn: context)
+    context.returnUndefined()
   }
   definition.callAsConstructor = { context, _, _, _ in
-    JSCValue(objectIn: context)
+    context.return(JSCValue(objectIn: context))
   }
   definition.hasInstance = { _, _, _ in false }
   definition.convertToType = { context, _, _, _ in
-    JSCValue(string: "converted", in: context)
+    context.return(JSCValue(string: "converted", in: context))
   }
   definition.finalize = { _ in }
 

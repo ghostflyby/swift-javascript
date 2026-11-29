@@ -12,6 +12,7 @@ import SwiftJavaScript
 extension JSCValue {
   // MARK: Property reads
 
+  @_lifetime(borrow context)
   public func getProperty(
     _ key: StaticString,
     in context: borrowing JSCInstantContext
@@ -22,6 +23,7 @@ extension JSCValue {
     )
   }
 
+  @_lifetime(borrow context)
   public func getProperty(
     _ key: borrowing JSCPropertyStringKey,
     in context: borrowing JSCInstantContext
@@ -35,6 +37,7 @@ extension JSCValue {
     )
   }
 
+  @_lifetime(borrow context)
   public func getProperty(
     at index: Int,
     in context: borrowing JSCInstantContext
@@ -129,47 +132,51 @@ extension JSCValue {
 
   // MARK: Calling and construction
 
+  @_lifetime(borrow context)
   public func call(
-    arguments: [JSCCallArgument],
+    arguments: Span<JSCCallArgument>,
     in context: borrowing JSCInstantContext
   ) -> JSResult<JSCValue> {
     bridgeJSCValueResult(
       javaScriptCoreCallFunctionHandle(
         ref,
         this: nil,
-        argumentHandles: arguments.map(\.ref), in: context.contextRef),
+        argumentHandles: javaScriptCoreRawArguments(arguments), in: context.contextRef),
       in: context
     )
   }
 
+  @_lifetime(borrow context)
   public func call(
     this thisValue: borrowing JSCValue,
-    arguments: [JSCCallArgument],
+    arguments: Span<JSCCallArgument>,
     in context: borrowing JSCInstantContext
   ) -> JSResult<JSCValue> {
     bridgeJSCValueResult(
       javaScriptCoreCallFunctionHandle(
         ref,
         this: thisValue.ref,
-        argumentHandles: arguments.map(\.ref), in: context.contextRef),
+        argumentHandles: javaScriptCoreRawArguments(arguments), in: context.contextRef),
       in: context
     )
   }
 
+  @_lifetime(borrow context)
   public func construct(
-    arguments: [JSCCallArgument],
+    arguments: Span<JSCCallArgument>,
     in context: borrowing JSCInstantContext
   ) -> JSResult<JSCValue> {
     bridgeJSCValueResult(
       javaScriptCoreConstructHandle(
-        ref, argumentHandles: arguments.map(\.ref), in: context.contextRef),
+        ref, argumentHandles: javaScriptCoreRawArguments(arguments), in: context.contextRef),
       in: context
     )
   }
 
+  @_lifetime(borrow context)
   public func invokeMethod(
     _ name: StaticString,
-    arguments: [JSCCallArgument],
+    arguments: Span<JSCCallArgument>,
     in context: borrowing JSCInstantContext
   ) -> JSResult<JSCValue> {
     switch getProperty(name, in: context) {
@@ -180,9 +187,10 @@ extension JSCValue {
     }
   }
 
+  @_lifetime(borrow context)
   public func invokeMethod(
     _ name: borrowing JSCPropertyStringKey,
-    arguments: [JSCCallArgument],
+    arguments: Span<JSCCallArgument>,
     in context: borrowing JSCInstantContext
   ) -> JSResult<JSCValue> {
     switch getProperty(name, in: context) {
@@ -195,6 +203,7 @@ extension JSCValue {
 
   // MARK: Object conversion and classification
 
+  @_lifetime(borrow context)
   public func toObject(
     in context: borrowing JSCInstantContext
   ) -> JSResult<JSCValue> {
@@ -241,6 +250,7 @@ extension JSCValue {
 extension JSCValue {
   // MARK: Property reads
 
+  @_lifetime(borrow context)
   public func getProperty(
     _ key: StaticString,
     in context: isolated JSCContext = #isolation
@@ -251,6 +261,7 @@ extension JSCValue {
     )
   }
 
+  @_lifetime(borrow context)
   public func getProperty(
     _ key: borrowing JSCPropertyStringKey,
     in context: isolated JSCContext = #isolation
@@ -264,6 +275,7 @@ extension JSCValue {
     )
   }
 
+  @_lifetime(borrow context)
   public func getProperty(
     at index: Int,
     in context: isolated JSCContext = #isolation
@@ -358,6 +370,7 @@ extension JSCValue {
 
   // MARK: Object conversion and classification
 
+  @_lifetime(borrow context)
   public func toObject(in context: isolated JSCContext = #isolation) -> JSResult<JSCValue> {
     bridgeJSCValueResult(
       javaScriptCoreToObjectHandle(ref, in: context.contextRef),
@@ -398,47 +411,51 @@ extension JSCValue {
 // they outlive the call itself.
 
 extension JSCValue {
+  @_lifetime(borrow context)
   public func call(
-    arguments: [JSCCallArgument] = [],
+    arguments: Span<JSCCallArgument> = Span(),
     in context: isolated JSCContext = #isolation
   ) -> JSResult<JSCValue> {
     bridgeJSCValueResult(
       javaScriptCoreCallFunctionHandle(
         ref,
         this: nil,
-        argumentHandles: arguments.map(\.ref), in: context.contextRef),
+        argumentHandles: javaScriptCoreRawArguments(arguments), in: context.contextRef),
       in: context
     )
   }
 
+  @_lifetime(borrow context)
   public func call(
     this thisValue: borrowing JSCValue,
-    arguments: [JSCCallArgument] = [],
+    arguments: Span<JSCCallArgument> = Span(),
     in context: isolated JSCContext = #isolation
   ) -> JSResult<JSCValue> {
     bridgeJSCValueResult(
       javaScriptCoreCallFunctionHandle(
         ref,
         this: thisValue.ref,
-        argumentHandles: arguments.map(\.ref), in: context.contextRef),
+        argumentHandles: javaScriptCoreRawArguments(arguments), in: context.contextRef),
       in: context
     )
   }
 
+  @_lifetime(borrow context)
   public func construct(
-    arguments: [JSCCallArgument] = [],
+    arguments: Span<JSCCallArgument> = Span(),
     in context: isolated JSCContext = #isolation
   ) -> JSResult<JSCValue> {
     bridgeJSCValueResult(
       javaScriptCoreConstructHandle(
-        ref, argumentHandles: arguments.map(\.ref), in: context.contextRef),
+        ref, argumentHandles: javaScriptCoreRawArguments(arguments), in: context.contextRef),
       in: context
     )
   }
 
+  @_lifetime(borrow context)
   public func invokeMethod(
     _ name: StaticString,
-    arguments: [JSCCallArgument] = [],
+    arguments: Span<JSCCallArgument> = Span(),
     in context: isolated JSCContext = #isolation
   ) -> JSResult<JSCValue> {
     switch bridgeJSCValueResult(
@@ -452,15 +469,16 @@ extension JSCValue {
         javaScriptCoreCallFunctionHandle(
           method.ref,
           this: ref,
-          argumentHandles: arguments.map(\.ref), in: context.contextRef),
+          argumentHandles: javaScriptCoreRawArguments(arguments), in: context.contextRef),
         in: context
       )
     }
   }
 
+  @_lifetime(borrow context)
   public func invokeMethod(
     _ name: borrowing JSCPropertyStringKey,
-    arguments: [JSCCallArgument] = [],
+    arguments: Span<JSCCallArgument> = Span(),
     in context: isolated JSCContext = #isolation
   ) -> JSResult<JSCValue> {
     switch bridgeJSCValueResult(
@@ -476,7 +494,7 @@ extension JSCValue {
         javaScriptCoreCallFunctionHandle(
           method.ref,
           this: ref,
-          argumentHandles: arguments.map(\.ref), in: context.contextRef),
+          argumentHandles: javaScriptCoreRawArguments(arguments), in: context.contextRef),
         in: context
       )
     }
@@ -490,8 +508,20 @@ extension JSCValue {
 // The adoption target belongs to the engine, so this helper lives with it (the
 // former core bridge is gone).
 
+private func javaScriptCoreRawArguments(
+  _ arguments: Span<JSCCallArgument>
+) -> [JSValueRef] {
+  var references: [JSValueRef] = []
+  references.reserveCapacity(arguments.count)
+  for index in 0..<arguments.count {
+    references.append(arguments[index].ref)
+  }
+  return references
+}
+
+@_lifetime(borrow context)
 private func bridgeJSCValueResult(
-  _ result: JSResult<JSValueRef>?,
+  _ result: consuming JSResult<JSValueRef>?,
   in context: borrowing JSCInstantContext
 ) -> JSResult<JSCValue> {
   guard let result else {
@@ -505,8 +535,9 @@ private func bridgeJSCValueResult(
   }
 }
 
+@_lifetime(borrow context)
 private func bridgeJSCValueResult(
-  _ result: JSResult<JSValueRef>?,
+  _ result: consuming JSResult<JSValueRef>?,
   in context: isolated JSCContext
 ) -> JSResult<JSCValue> {
   guard let result else {

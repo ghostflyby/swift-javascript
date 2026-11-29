@@ -170,7 +170,7 @@ private enum ContextDataIsSharedWithInstantContextAndCallbacks: ScriptEngineAsse
         }
         return c.return(c.persist(c.makeString(value)))
       }
-      let result = function.call(arguments: [], in: ic)
+      let result = function.call(arguments: Span(), in: ic)
       switch consume result {
       case .value(let value):
         return value.toString()

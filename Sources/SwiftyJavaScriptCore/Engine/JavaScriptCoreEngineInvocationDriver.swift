@@ -1,6 +1,7 @@
 import JavaScriptCore
 import SwiftJavaScript
 
+@_lifetime(borrow context)
 package func javaScriptCoreCallFunctionHandle(
   _ function: JSValueRef,
   this thisValue: JSValueRef? = nil,
@@ -11,6 +12,7 @@ package func javaScriptCoreCallFunctionHandle(
     function, this: thisValue, argumentHandles: argumentHandles, in: context)
 }
 
+@_lifetime(borrow context)
 package func javaScriptCoreConstructHandle(
   _ constructor: JSValueRef,
   argumentHandles: [JSValueRef] = [],
@@ -19,6 +21,7 @@ package func javaScriptCoreConstructHandle(
   javaScriptCoreConstruct(constructor, argumentHandles: argumentHandles, in: context)
 }
 
+@_lifetime(borrow context)
 package func javaScriptCoreToObjectHandle(
   _ value: JSValueRef,
   in context: JSGlobalContextRef
@@ -64,6 +67,7 @@ package func javaScriptCoreStrictlyEqualsHandle(
   JSValueIsStrictEqual(context, lhs, rhs)
 }
 
+@_lifetime(borrow context)
 private func javaScriptCoreCallFunction(
   _ function: JSValueRef,
   this thisValue: JSValueRef?,
@@ -102,6 +106,7 @@ private func javaScriptCoreCallFunction(
   }
 }
 
+@_lifetime(borrow context)
 private func javaScriptCoreConstruct(
   _ constructor: JSValueRef,
   argumentHandles: [JSValueRef],
@@ -126,6 +131,7 @@ private func javaScriptCoreConstruct(
   }
 }
 
+@_lifetime(borrow context)
 private func javaScriptCoreToObject(
   _ value: JSValueRef,
   in context: JSGlobalContextRef

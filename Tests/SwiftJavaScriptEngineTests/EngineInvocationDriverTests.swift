@@ -77,12 +77,22 @@ private enum MakeFunctionReturnsCallableValue: ScriptEngineAssertion {
         return c.return(c.persist(c.makeNumber(value + 1)))
       }
 
-      let result = function.call(
-        arguments: [scope.makeNumber(41).asCallArgument()], in: scope)
-      switch consume result {
-      case .value(let value):
-        #expect(value.toNumber() == 42)
-      case .exception:
+      let callArguments = [scope.makeNumber(41).asCallArgument()]
+      let calledNumber = callArguments.withUnsafeBufferPointer { buffer -> Double? in
+        let result = function.call(
+          arguments: Span(_unsafeStart: buffer.baseAddress!, count: buffer.count),
+          in: scope
+        )
+        switch consume result {
+        case .value(let value):
+          return value.toNumber()
+        case .exception:
+          return nil
+        }
+      }
+      if let calledNumber {
+        #expect(calledNumber == 42)
+      } else {
         Issue.record("Expected function value to be callable")
       }
     }
@@ -109,18 +119,26 @@ private enum JSValueCallSupportsThisAndArguments: ScriptEngineAssertion {
         let base = scope.persist(scope.makeNumber(10))
         thisObject.setProperty("base", to: base, attributes: .none, in: scope)
 
-        let callResult = function.call(
-          this: thisObject,
-          arguments: [
-            scope.persist(scope.makeNumber(1)).asCallArgument(),
-            scope.persist(scope.makeNumber(2)).asCallArgument(),
-          ],
-          in: scope
-        )
-        switch consume callResult {
-        case .value(let value):
-          #expect(value.toNumber() == 13)
-        case .exception:
+        let callArguments = [
+          scope.persist(scope.makeNumber(1)).asCallArgument(),
+          scope.persist(scope.makeNumber(2)).asCallArgument(),
+        ]
+        let calledNumber = callArguments.withUnsafeBufferPointer { buffer -> Double? in
+          let result = function.call(
+            this: thisObject,
+            arguments: Span(_unsafeStart: buffer.baseAddress!, count: buffer.count),
+            in: scope
+          )
+          switch consume result {
+          case .value(let value):
+            return value.toNumber()
+          case .exception:
+            return nil
+          }
+        }
+        if let calledNumber {
+          #expect(calledNumber == 13)
+        } else {
           Issue.record("Expected function.call to succeed")
         }
       case .exception:
@@ -141,23 +159,33 @@ private enum JSValueConstructCreatesObject: ScriptEngineAssertion {
 
       switch consume constructorResult {
       case .value(let constructor):
-        let constructResult = constructor.construct(
-          arguments: [scope.makeString("alice").asCallArgument()], in: scope)
-        switch consume constructResult {
-        case .value(let instance):
-          let isObject = instance.isObject()
-          let nameResult = instance.getProperty("name", in: scope)
-          let kindResult = instance.getProperty("kind", in: scope)
-          guard case .value(let name) = nameResult, case .value(let kind) = kindResult else {
-            Issue.record("Expected constructor instance properties")
-            return
+        let callArguments = [scope.makeString("alice").asCallArgument()]
+        let observations = callArguments.withUnsafeBufferPointer {
+          buffer -> (isObject: Bool, name: String, kind: String)? in
+          let result = constructor.construct(
+            arguments: Span(_unsafeStart: buffer.baseAddress!, count: buffer.count),
+            in: scope
+          )
+          switch consume result {
+          case .value(let instance):
+            let isObject = instance.isObject()
+            let nameResult = instance.getProperty("name", in: scope)
+            let kindResult = instance.getProperty("kind", in: scope)
+            guard case .value(let name) = nameResult, case .value(let kind) = kindResult else {
+              return nil
+            }
+            return (isObject, name.toString(), kind.toString())
+          case .exception:
+            return nil
           }
-          #expect(isObject)
-          #expect(name.toString() == "alice")
-          #expect(kind.toString() == "person")
-        case .exception:
-          Issue.record("Expected constructor.construct to succeed")
         }
+        guard let observations else {
+          Issue.record("Expected constructor.construct to succeed")
+          return
+        }
+        #expect(observations.isObject)
+        #expect(observations.name == "alice")
+        #expect(observations.kind == "person")
       case .exception:
         Issue.record("Expected constructor function value")
       }
@@ -175,16 +203,27 @@ private enum JSValueInvokeMethodUsesReceiverAndSurfacesErrors: ScriptEngineAsser
 
       switch consume objectResult {
       case .value(let object):
-        let invokeResult = object.invokeMethod(
-          "mul", arguments: [scope.makeNumber(5).asCallArgument()], in: scope)
-        switch consume invokeResult {
-        case .value(let value):
-          #expect(value.toNumber() == 20)
-        case .exception:
+        let callArguments = [scope.makeNumber(5).asCallArgument()]
+        let invokedNumber = callArguments.withUnsafeBufferPointer { buffer -> Double? in
+          let result = object.invokeMethod(
+            "mul",
+            arguments: Span(_unsafeStart: buffer.baseAddress!, count: buffer.count),
+            in: scope
+          )
+          switch consume result {
+          case .value(let value):
+            return value.toNumber()
+          case .exception:
+            return nil
+          }
+        }
+        if let invokedNumber {
+          #expect(invokedNumber == 20)
+        } else {
           Issue.record("Expected method invocation to succeed")
         }
 
-        let missingResult = object.invokeMethod("missing", arguments: [], in: scope)
+        let missingResult = object.invokeMethod("missing", arguments: Span(), in: scope)
         switch consume missingResult {
         case .value:
           Issue.record("Expected missing method invocation to raise exception")
@@ -436,7 +475,7 @@ private func runSurfaceFunctionCallbackEntry<C: JSContext>(
     let callback: JSFunctionCallback<C.InstantContext> = {
       callbackContext, thisValue, arguments in
       observations.argumentCount = arguments.count
-      observations.thisType = thisValue.type()
+      observations.thisType = callbackContext.value(from: thisValue).type()
       return arguments.withValue(at: 0, in: callbackContext) { value in
         observations.firstArgumentText = value.toString()
         return callbackContext.return(value)
@@ -445,13 +484,24 @@ private func runSurfaceFunctionCallbackEntry<C: JSContext>(
 
     let function = scope.makeFunction(named: "surfaceEcho", callback: callback)
 
-    let result = function.call(
-      arguments: [scope.makeString("echoed").asCallArgument()], in: scope)
-    switch consume result {
-    case .value(let value):
-      #expect(value.toString() == "echoed")
-    case .exception(let exception):
-      Issue.record("Surface callback entry raised \(exception.toString())")
+    let callArguments = [scope.makeString("echoed").asCallArgument()]
+    let outcome = callArguments.withUnsafeBufferPointer {
+      buffer -> (value: String?, exception: String?) in
+      let result = function.call(
+        arguments: Span(_unsafeStart: buffer.baseAddress!, count: buffer.count),
+        in: scope
+      )
+      switch consume result {
+      case .value(let value):
+        return (value.toString(), nil)
+      case .exception(let exception):
+        return (nil, exception.toString())
+      }
+    }
+    if let exception = outcome.exception {
+      Issue.record("Surface callback entry raised \(exception)")
+    } else {
+      #expect(outcome.value == "echoed")
     }
   }
 

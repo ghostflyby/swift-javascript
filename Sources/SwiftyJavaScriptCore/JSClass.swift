@@ -215,7 +215,7 @@ private func withJavaScriptCoreDynamicPropertyCallbackInput<R>(
   _ body: (
     JSCClassDefinitionModel,
     borrowing JSCInstantContext,
-    borrowing JSCValue,
+    JSCCallArgument,
     String
   ) -> R
 ) -> R? {
@@ -227,8 +227,7 @@ private func withJavaScriptCoreDynamicPropertyCallbackInput<R>(
   }
 
   let context = makeRememberedClassCallbackContext(ctx, object)
-  let thisValue = JSCValue(ref: object, in: context)
-  return body(definition, context, thisValue, propertyName)
+  return body(definition, context, JSCCallArgument(ref: object), propertyName)
 }
 
 private func withJavaScriptCoreFunctionCallbackInput<R>(
@@ -238,8 +237,8 @@ private func withJavaScriptCoreFunctionCallbackInput<R>(
   _ body: (
     JSCClassDefinitionModel,
     borrowing JSCInstantContext,
-    inout JSCValue,
-    inout JSCValue
+    inout JSCCallArgument,
+    inout JSCCallArgument
   ) -> R
 ) -> R? {
   guard let ctx, let functionRef, let thisObjectRef,
@@ -249,8 +248,8 @@ private func withJavaScriptCoreFunctionCallbackInput<R>(
   }
 
   let context = makeRememberedClassCallbackContext(ctx, thisObjectRef)
-  var functionValue = JSCValue(ref: functionRef, in: context)
-  var thisValue = JSCValue(ref: thisObjectRef, in: context)
+  var functionValue = JSCCallArgument(ref: functionRef)
+  var thisValue = JSCCallArgument(ref: thisObjectRef)
   return body(definition, context, &functionValue, &thisValue)
 }
 
@@ -260,8 +259,8 @@ private func withJavaScriptCoreConstructorCallbackInput<R>(
   _ body: (
     JSCClassDefinitionModel,
     borrowing JSCInstantContext,
-    inout JSCValue,
-    inout JSCValue
+    inout JSCCallArgument,
+    inout JSCCallArgument
   ) -> R
 ) -> R? {
   guard let ctx, let constructorRef,
@@ -271,8 +270,8 @@ private func withJavaScriptCoreConstructorCallbackInput<R>(
   }
 
   let context = makeRememberedClassCallbackContext(ctx, constructorRef)
-  var constructorValue = JSCValue(ref: constructorRef, in: context)
-  var thisValue = JSCValue(undefinedIn: context)
+  var constructorValue = JSCCallArgument(ref: constructorRef)
+  var thisValue = JSCCallArgument(ref: JSValueMakeUndefined(ctx)!)
   return body(definition, context, &constructorValue, &thisValue)
 }
 
@@ -283,8 +282,8 @@ private func withJavaScriptCoreHasInstanceCallbackInput<R>(
   _ body: (
     JSCClassDefinitionModel,
     borrowing JSCInstantContext,
-    inout JSCValue,
-    inout JSCValue
+    inout JSCCallArgument,
+    inout JSCCallArgument
   ) -> R
 ) -> R? {
   guard let ctx, let constructorRef, let possibleInstanceRef,
@@ -294,8 +293,8 @@ private func withJavaScriptCoreHasInstanceCallbackInput<R>(
   }
 
   let context = makeRememberedClassCallbackContext(ctx, constructorRef)
-  var constructorValue = JSCValue(ref: constructorRef, in: context)
-  var possibleInstanceValue = JSCValue(ref: possibleInstanceRef, in: context)
+  var constructorValue = JSCCallArgument(ref: constructorRef)
+  var possibleInstanceValue = JSCCallArgument(ref: possibleInstanceRef)
   return body(definition, context, &constructorValue, &possibleInstanceValue)
 }
 
@@ -306,9 +305,9 @@ private func withJavaScriptCoreConvertToTypeCallbackInput<R>(
   _ body: (
     JSCClassDefinitionModel,
     borrowing JSCInstantContext,
-    inout JSCValue,
+    inout JSCCallArgument,
     SwiftJavaScript.JSType,
-    inout JSCValue
+    inout JSCCallArgument
   ) -> R
 ) -> R? {
   guard let ctx, let objectRef,
@@ -318,8 +317,8 @@ private func withJavaScriptCoreConvertToTypeCallbackInput<R>(
   }
 
   let context = makeRememberedClassCallbackContext(ctx, objectRef)
-  var objectValue = JSCValue(ref: objectRef, in: context)
-  var exceptionValue = JSCValue(undefinedIn: context)
+  var objectValue = JSCCallArgument(ref: objectRef)
+  var exceptionValue = JSCCallArgument(ref: JSValueMakeUndefined(ctx)!)
   return body(definition, context, &objectValue, jsType, &exceptionValue)
 }
 
@@ -330,7 +329,7 @@ private func withJavaScriptCorePropertyNamesCallbackInput<R>(
   _ body: (
     JSCClassDefinitionModel,
     borrowing JSCInstantContext,
-    inout JSCValue,
+    inout JSCCallArgument,
     JSPropertyNameAccumulatorRef
   ) -> R
 ) -> R? {
@@ -341,7 +340,7 @@ private func withJavaScriptCorePropertyNamesCallbackInput<R>(
   }
 
   let context = makeRememberedClassCallbackContext(ctx, object)
-  var thisValue = JSCValue(ref: object, in: context)
+  var thisValue = JSCCallArgument(ref: object)
   return body(definition, context, &thisValue, accumulator)
 }
 
@@ -352,7 +351,7 @@ private func withJavaScriptCoreStaticValueCallbackInput<R>(
   _ body: (
     SwiftJavaScript.JSStaticValue<JSCContext>,
     borrowing JSCInstantContext,
-    borrowing JSCValue
+    JSCCallArgument
   ) -> R
 ) -> R? {
   guard let ctx, let object,
@@ -373,8 +372,7 @@ private func withJavaScriptCoreStaticValueCallbackInput<R>(
   }
 
   let context = JSCInstantContext(contextRef: ctx)
-  let thisValue = JSCValue(ref: object, in: context)
-  return body(valueDefinition, context, thisValue)
+  return body(valueDefinition, context, JSCCallArgument(ref: object))
 }
 
 private func withJavaScriptCoreStaticFunctionCallbackInput<R>(
@@ -384,7 +382,7 @@ private func withJavaScriptCoreStaticFunctionCallbackInput<R>(
   _ body: (
     SwiftJavaScript.JSStaticFunction<JSCContext>,
     borrowing JSCInstantContext,
-    borrowing JSCValue
+    JSCCallArgument
   ) -> R
 ) -> R? {
   guard let ctx, let function, let thisObject,
@@ -412,22 +410,19 @@ private func withJavaScriptCoreStaticFunctionCallbackInput<R>(
     return nil
   }
 
-  let thisValue = JSCValue(ref: thisObject, in: context)
-  return body(functionDefinition, context, thisValue)
+  return body(functionDefinition, context, JSCCallArgument(ref: thisObject))
 }
 
 func javaScriptCoreCallbackReturnValue(
-  _ result: borrowing JSResult<JSValueRef>,
+  _ result: borrowing JSCCallbackReturn,
   in ctx: JSContextRef?,
   exception: UnsafeMutablePointer<JSValueRef?>?
 ) -> JSValueRef? {
-  switch result {
-  case .value(let value):
-    return value
-  case .exception(let error):
-    exception?.pointee = error
+  if result.isException {
+    exception?.pointee = result.ref
     return JSValueMakeUndefined(ctx)
   }
+  return result.ref
 }
 
 func javaScriptCoreCallbackSucceeded(
@@ -442,20 +437,18 @@ func javaScriptCoreCallbackSucceeded(
 }
 
 private func javaScriptCoreConstructorCallbackReturnValue(
-  _ result: borrowing JSResult<JSValueRef>,
+  _ result: borrowing JSCCallbackReturn,
   in ctx: JSContextRef?,
   exception: UnsafeMutablePointer<JSValueRef?>?
 ) -> JSObjectRef? {
-  switch result {
-  case .value(let value):
-    if JSValueIsObject(ctx, value) {
-      return unsafeBitCast(value, to: JSObjectRef?.self)
-    }
-    return nil
-  case .exception(let error):
-    exception?.pointee = error
+  if result.isException {
+    exception?.pointee = result.ref
     return nil
   }
+  if JSValueIsObject(ctx, result.ref) {
+    return unsafeBitCast(result.ref, to: JSObjectRef?.self)
+  }
+  return nil
 }
 
 private func javaScriptCoreType(from rawType: JavaScriptCore.JSType) -> SwiftJavaScript.JSType {
@@ -596,12 +589,11 @@ private func installSetPropertyCallbackIfNeeded(
       object: object,
       propertyName: propertyName
     ) { definition, context, thisValue, propertyName in
-      let newValue = JSCValue(ref: value, in: context)
       let failure = definition.setDynamicPropertyException(
         in: context,
         on: thisValue,
         forKey: propertyName,
-        to: newValue
+        to: JSCCallArgument(ref: value)
       )
       let exceptionRef: JSValueRef?
       if let failure {
@@ -637,7 +629,7 @@ private func installGetPropertyCallbackIfNeeded(
           in: context,
           on: thisValue,
           forKey: propertyName
-        ).toPrivateResult(),
+        ),
         in: ctx,
         exception: exception
       )
@@ -661,16 +653,13 @@ private func installCallAsFunctionCallbackIfNeeded(
       functionRef: functionRef,
       thisObjectRef: thisObjectRef
     ) { definition, context, functionValue, thisValue in
-      let callbackResult: JSResult<JSValueRef> =
+      let callbackResult =
         withJavaScriptCoreArguments(
           arguments,
           count: Int(argumentCount)
         ) { args in
-          let result =
-            definition.callAsFunction?(context, &functionValue, &thisValue, args)
-            ?? JSCValue(undefinedIn: context)
-          return JSResult<JSCValue>.value(result)
-            .toPrivateResult()
+          definition.callAsFunction?(context, &functionValue, &thisValue, args)
+            ?? context.returnUndefined()
         }
       return javaScriptCoreCallbackReturnValue(
         callbackResult,
@@ -716,22 +705,13 @@ private func installCallAsConstructorCallbackIfNeeded(
       ctx: ctx,
       constructorRef: constructorRef
     ) { definition, context, constructorValue, thisValue in
-      let callbackResult: JSResult<JSValueRef> =
+      let callbackResult =
         withJavaScriptCoreArguments(
           arguments,
           count: Int(argumentCount)
         ) { args in
-          let result =
-            definition.callAsConstructor?(context, &constructorValue, &thisValue, args)
-            ?? JSCValue(undefinedIn: context)
-          guard result.isObject() else {
-            return JSResult<JSCValue>.value(
-              JSCValue(undefinedIn: context)
-            )
-            .toPrivateResult()
-          }
-          return JSResult<JSCValue>.value(result)
-            .toPrivateResult()
+          definition.callAsConstructor?(context, &constructorValue, &thisValue, args)
+            ?? context.returnUndefined()
         }
       return javaScriptCoreConstructorCallbackReturnValue(
         callbackResult,
@@ -882,22 +862,13 @@ private func installConvertToTypeCallbackIfNeeded(
     ) { definition, context, objectValue, jsType, exceptionValue in
       let result =
         definition.convertToType?(context, &objectValue, jsType, &exceptionValue)
-        ?? JSCValue(undefinedIn: context)
-      let exceptionRef: JSValueRef?
-      if exceptionValue.isUndefined() {
-        exceptionRef = nil
-      } else {
-        exceptionRef = exceptionValue.ref
-        exceptionValue = JSCValue(undefinedIn: context)
+        ?? context.returnUndefined()
+      if !JSValueIsUndefined(ctx, exceptionValue.ref) {
+        exception?.pointee = exceptionValue.ref
+        return JSValueMakeUndefined(ctx)
       }
-      let conversion: JSResult<JSValueRef> =
-        if let exceptionRef {
-          .exception(exceptionRef)
-        } else {
-          JSResult<JSCValue>.value(result).toPrivateResult()
-        }
       return javaScriptCoreCallbackReturnValue(
-        conversion,
+        result,
         in: ctx,
         exception: exception
       )
@@ -914,7 +885,7 @@ private let staticValueGetPropertyCallback: JSObjectGetPropertyCallback = {
     propertyName: propertyName
   ) { valueDefinition, context, thisValue in
     javaScriptCoreCallbackReturnValue(
-      valueDefinition.propertyValue(in: context, on: thisValue).toPrivateResult(),
+      valueDefinition.propertyValue(in: context, on: thisValue),
       in: ctx,
       exception: exception
     )
@@ -932,11 +903,10 @@ private let staticValueSetPropertyCallback: JSObjectSetPropertyCallback = {
     object: object,
     propertyName: propertyName
   ) { valueDefinition, context, thisValue in
-    let newValue = JSCValue(ref: value, in: context)
     let failure = valueDefinition.setPropertyException(
       in: context,
       on: thisValue,
-      to: newValue
+      to: JSCCallArgument(ref: value)
     )
     let exceptionRef: JSValueRef?
     if let failure {
@@ -961,7 +931,7 @@ private let staticFunctionCallAsFunctionCallback: JSObjectCallAsFunctionCallback
   ) { functionDefinition, context, thisValue in
     let result = withJavaScriptCoreArguments(arguments, count: Int(argumentCount)) {
       args in
-      functionDefinition.callResult(in: context, on: thisValue, with: args).toPrivateResult()
+      functionDefinition.callResult(in: context, on: thisValue, with: args)
     }
     return javaScriptCoreCallbackReturnValue(
       result,

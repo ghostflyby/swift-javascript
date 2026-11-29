@@ -17,6 +17,7 @@ struct TestNumberMarshal: Sendable, JSValueDecodable, JSValueEncodable {
     self.value = value.isNumber() ? 1 : 0
   }
 
+  @_lifetime(borrow context)
   func toSurfaceValue<C: JSValueScope & ~Copyable>(in context: borrowing C) -> C.Value {
     context.persist(context.makeNumber(value))
   }
@@ -37,6 +38,7 @@ struct TestStringMarshal: Sendable, JSValueDecodable, JSValueEncodable, Error {
     self.value = value.isString() ? "string" : "other"
   }
 
+  @_lifetime(borrow context)
   func toSurfaceValue<C: JSValueScope & ~Copyable>(in context: borrowing C) -> C.Value {
     context.persist(context.makeString(value))
   }
@@ -57,6 +59,7 @@ struct TestBoolMarshal: Sendable, JSValueDecodable, JSValueEncodable {
     self.value = value.isBoolean()
   }
 
+  @_lifetime(borrow context)
   func toSurfaceValue<C: JSValueScope & ~Copyable>(in context: borrowing C) -> C.Value {
     context.persist(context.makeBoolean(value))
   }

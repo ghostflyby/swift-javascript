@@ -8,6 +8,7 @@ import SwiftJavaScript
   import CQuickJSSystem
 #endif
 
+@_lifetime(borrow context)
 package func quickJSCallFunction(
   _ function: CQuickJSValue,
   this thisValue: CQuickJSValue? = nil,
@@ -28,6 +29,7 @@ package func quickJSCallFunction(
   return quickJSResult(for: result, in: context)
 }
 
+@_lifetime(borrow context)
 package func quickJSConstruct(
   _ constructor: CQuickJSValue,
   arguments: [CQuickJSValue] = [],
@@ -40,11 +42,12 @@ package func quickJSConstruct(
   return quickJSResult(for: result, in: context)
 }
 
-package func quickJSToObject(
+@_lifetime(borrow context)
+package func quickJSToObjectResult(
   _ value: CQuickJSValue,
   in context: OpaquePointer
-) -> JSResult<CQuickJSValue>? {
-  return quickJSResult(for: JS_ToObject(context, value), in: context)
+) -> JSResult<CQuickJSValue> {
+  quickJSResult(for: JS_ToObject(context, value), in: context)
 }
 
 package func quickJSIsArray(_ value: CQuickJSValue) -> Bool {

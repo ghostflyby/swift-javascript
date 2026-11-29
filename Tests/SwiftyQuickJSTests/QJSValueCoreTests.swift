@@ -21,7 +21,7 @@ import Testing
 // Calls on the `~Copyable` value view are evaluated into Copyable results
 // before `#expect`, which captures its subject.
 
-private func predicates<V: SwiftJavaScript.JSValue & ~Copyable>(
+private func predicates<V: SwiftJavaScript.JSValue & ~Copyable & ~Escapable>(
   _ value: borrowing V
 ) -> [Bool] {
   [
@@ -46,6 +46,7 @@ struct QJSValueCoreTests {
     return (runtime, context)
   }
 
+  @_lifetime(borrow scope)
   private func makeObject(
     in context: OpaquePointer,
     on scope: borrowing QJSInstantContext

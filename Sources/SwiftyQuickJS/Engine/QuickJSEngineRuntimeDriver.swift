@@ -99,6 +99,7 @@ package func quickJSMakeFunction(
 /// Evaluate `source` with the global eval type. A prepared script only
 /// carries the source text and the context that compiled it, so the driver
 /// takes the text directly.
+@_lifetime(borrow context)
 package func quickJSEvaluateScript(
   _ source: String,
   sourceURL: String? = nil,
@@ -431,12 +432,14 @@ package func quickJSMakeUndefined(in context: OpaquePointer) -> CQuickJSValue? {
   return quickJSMakeUndefined()
 }
 
+@_lifetime(borrow context)
 package func quickJSMakeObjectResult(
   in context: OpaquePointer
 ) -> JSResult<CQuickJSValue>? {
   return quickJSResult(for: JS_NewObject(context), in: context)
 }
 
+@_lifetime(borrow context)
 package func quickJSMakeArrayResult(
   in context: OpaquePointer
 ) -> JSResult<CQuickJSValue>? {
@@ -507,12 +510,12 @@ private func quickJSSurfaceFunctionCallback(
     return quickJSImmediateValue(tag: Int32(JS_TAG_UNDEFINED))
   }
 
-  let thisValue = QJSValue(value: thisValueRef, contextRef: contextRef)
+  let thisArgument = QJSCallArgument(value: thisValueRef)
 
   let result = quickJSWithArguments(
     arguments, count: Int(argumentCount)
   ) { args in
-    callback(scope, thisValue, args)
+    callback(scope, thisArgument, args)
   }
 
   if result.isException {

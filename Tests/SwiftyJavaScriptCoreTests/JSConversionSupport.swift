@@ -12,6 +12,7 @@ enum ZeroOneBoolConverter: JSValueDecoder, JSValueEncoder {
     value.toNumber() != 0
   }
 
+  @_lifetime(borrow context)
   static func encode<C: JSValueScope & ~Copyable>(
     _ value: Bool,
     in context: borrowing C
@@ -21,10 +22,12 @@ enum ZeroOneBoolConverter: JSValueDecoder, JSValueEncoder {
 }
 
 struct FailingEncodeValue: JSValueEncodable {
+  @_lifetime(borrow context)
   func toSurfaceValue<C: JSValueScope & ~Copyable>(in context: borrowing C) -> C.Value {
     context.persist(context.makeUndefined())
   }
 
+  @_lifetime(borrow context)
   func tryEncodeSurface<C: JSValueScope & ~Copyable>(
     in context: borrowing C
   ) throws(JSValueConversionError) -> C.Value {
@@ -40,6 +43,7 @@ struct ReturnPayload {
 enum ReturnPayloadEncoder: JSValueEncoder {
   typealias SwiftType = ReturnPayload
 
+  @_lifetime(borrow context)
   static func encode<C: JSValueScope & ~Copyable>(
     _ value: ReturnPayload,
     in context: borrowing C
@@ -55,6 +59,7 @@ enum FailurePayload: Error {
 enum FailurePayloadEncoder: JSValueEncoder {
   typealias SwiftType = FailurePayload
 
+  @_lifetime(borrow context)
   static func encode<C: JSValueScope & ~Copyable>(
     _ value: FailurePayload,
     in context: borrowing C
@@ -105,6 +110,7 @@ enum MacroDelegatedUserDecoder: JSValueDecoder {
 enum MacroDelegatedUserEncoder: JSValueEncoder {
   typealias SwiftType = MacroDelegatedUser
 
+  @_lifetime(borrow context)
   static func encode<C: JSValueScope & ~Copyable>(
     _ value: MacroDelegatedUser,
     in context: borrowing C
